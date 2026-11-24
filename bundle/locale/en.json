@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Plugin Butler",
+    "description": "Operations assistant for local DSH plugins: inventory, per-request tool-surface cost, 30-day calls and failures, npm latest-version comparison, five-dimension scoring and retire/replace/watch advice. Read-only collection, advice only.",
+    "detail": "docs/DETAIL.md"
+  }
+}

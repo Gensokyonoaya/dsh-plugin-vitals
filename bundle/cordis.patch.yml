@@ -1,0 +1,6 @@
+# 插件管家（dsh-plugin-vitals）bundle 补丁：把本包作为插件插入宿主组合。
+# 顶层 YAML 数组，条目 = loader patch 项；行 id 显式给出（入口寻址依赖它）。
+- insert:
+    - id: plugin-vitals
+      name: dsh-plugin-vitals
+      config: {}

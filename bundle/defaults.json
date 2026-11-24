@@ -1,0 +1,395 @@
+{
+  "schemaVersion": 1,
+  "selfPlugin": "dsh-plugin-vitals",
+  "reportDir": null,
+  "stateMaxAgeMs": 21600000,
+  "caches": {
+    "trustMaxAgeMs": 2592000000,
+    "marketMaxAgeMs": 86400000,
+    "usageMaxAgeMs": 21600000
+  },
+  "disabledCollectors": [],
+  "weights": {
+    "security": 25,
+    "benefit": 30,
+    "cost": 25,
+    "reliability": 10,
+    "maintenance": 10
+  },
+  "grades": {
+    "A": 80,
+    "B": 65,
+    "C": 50,
+    "D": 0
+  },
+  "security": {
+    "green": 100,
+    "yellow": 65,
+    "red": 30,
+    "unmeasured": 55,
+    "unverifiedRedLinePenalty": 20,
+    "overrides": {},
+    "gate": {
+      "enabled": true,
+      "ceiling": "C"
+    },
+    "capabilityOnlyFloor": 70
+  },
+  "benefit": {
+    "tiers": [
+      {
+        "min": 1000,
+        "score": 100
+      },
+      {
+        "min": 200,
+        "score": 88
+      },
+      {
+        "min": 50,
+        "score": 75
+      },
+      {
+        "min": 10,
+        "score": 60
+      },
+      {
+        "min": 1,
+        "score": 45
+      },
+      {
+        "min": 0,
+        "score": 20
+      }
+    ],
+    "unmeasured": 60,
+    "essentialFloor": 70,
+    "essential": [],
+    "windowDays": 30,
+    "normalize": true,
+    "perToolTiers": [
+      {
+        "min": 100,
+        "score": 100
+      },
+      {
+        "min": 30,
+        "score": 88
+      },
+      {
+        "min": 10,
+        "score": 75
+      },
+      {
+        "min": 3,
+        "score": 60
+      },
+      {
+        "min": 1,
+        "score": 45
+      },
+      {
+        "min": 0,
+        "score": 20
+      }
+    ],
+    "activeDayTiers": [
+      {
+        "min": 0.6,
+        "score": 100
+      },
+      {
+        "min": 0.4,
+        "score": 88
+      },
+      {
+        "min": 0.25,
+        "score": 75
+      },
+      {
+        "min": 0.1,
+        "score": 60
+      },
+      {
+        "min": 0,
+        "score": 20
+      }
+    ]
+  },
+  "cost": {
+    "bytesPerToken": 4.45,
+    "skillCharsPerToken": 3.5,
+    "softLimit": 2000,
+    "hardLimit": 6000,
+    "softPenalty": 20,
+    "callsFloor": {
+      "minCalls": 500,
+      "floor": 50
+    }
+  },
+  "reliability": {
+    "installFailurePenalty": 15
+  },
+  "maintenance": {
+    "bands": [
+      {
+        "maxDays": 30,
+        "score": 100
+      },
+      {
+        "maxDays": 90,
+        "score": 85
+      },
+      {
+        "maxDays": 180,
+        "score": 70
+      },
+      {
+        "maxDays": 365,
+        "score": 50
+      },
+      {
+        "maxDays": null,
+        "score": 30
+      }
+    ],
+    "unmeasured": 60,
+    "minorBehindPenalty": 10,
+    "minorBehindThreshold": 2
+  },
+  "verdicts": {
+    "newPluginGraceDays": 30,
+    "watchGrade": "C",
+    "idleMaxCalls": 3,
+    "idleMinTokens": 1500,
+    "idleGraceDays": 14
+  },
+  "decisions": {
+    "disableCandidates": []
+  },
+  "toolOwnership": {
+    "rules": [
+      {
+        "prefix": "advanced_search",
+        "owner": "dsh-free-search",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "platform_search",
+        "owner": "dsh-free-search",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "free_search_test",
+        "owner": "dsh-free-search",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "multi_search",
+        "owner": "dsh-free-search",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "video_search",
+        "owner": "dsh-free-search",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "weather",
+        "owner": "dsh-free-search",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "mcp__github__",
+        "owner": "mcp:github",
+        "kind": "connection"
+      },
+      {
+        "prefix": "mcp__windows__",
+        "owner": "dsh-windows-mcp",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "windows_mcp_",
+        "owner": "dsh-windows-mcp",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "univer_",
+        "owner": "dsh-univer-office",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "office_",
+        "owner": "dsh-univer-office",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "ops_",
+        "owner": "dsh-ops",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "ego_",
+        "owner": "dsh-ego-browser",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "task_board_",
+        "owner": "@linxin666/dsh-client-ui-task-board",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "mnemon_",
+        "owner": "dsh-mnemon",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "mcp_connector_",
+        "owner": "dsh-mcp-connector",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "config_",
+        "owner": "dsh-config-manager",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "acp_",
+        "owner": "billion-context",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "modlens_",
+        "owner": "@liustack/modlens",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "team_task_",
+        "owner": "dsh",
+        "kind": "builtin"
+      },
+      {
+        "prefix": "schedule_",
+        "owner": "dsh",
+        "kind": "builtin"
+      },
+      {
+        "prefix": "plugin_ops",
+        "owner": "dsh-plugin-vitals",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "plugin_manager",
+        "owner": "dshmarket",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "plugin_market",
+        "owner": "dshmarket",
+        "kind": "plugin"
+      },
+      {
+        "prefix": "plugin_",
+        "owner": "dshmarket",
+        "kind": "plugin"
+      }
+    ],
+    "builtinOwner": "dsh",
+    "unknownOwner": "unattributed",
+    "hostTools": [
+      "read",
+      "write",
+      "edit",
+      "apply_patch",
+      "glob",
+      "grep",
+      "pwsh",
+      "read_image",
+      "present",
+      "skill",
+      "create_skill",
+      "todo_write",
+      "ask_user_question",
+      "exit_plan_mode",
+      "create_goal",
+      "get_goal",
+      "update_goal",
+      "compress",
+      "decompress",
+      "search_context",
+      "job_kill",
+      "job_list",
+      "job_output",
+      "list_agents",
+      "send_message",
+      "wait_agent",
+      "subagent",
+      "subagent_fork",
+      "workflow",
+      "create_worktree",
+      "working_directory",
+      "load_workspace_dependencies",
+      "list_mcp_resources",
+      "list_mcp_resource_templates",
+      "read_mcp_resource",
+      "list_subagent_models",
+      "interrupt_agent",
+      "spawn_teammate",
+      "run_code",
+      "web_search",
+      "web_fetch",
+      "research",
+      "domain_search",
+      "cache_search",
+      "read_page"
+    ]
+  },
+  "market": {
+    "registry": "https://registry.npmjs.org/",
+    "downloads": "https://api.npmjs.org/downloads/point/last-week/",
+    "catalog": "https://awesome-dsh-plugin.com/plugins.json",
+    "catalogEnabled": false,
+    "catalogTimeoutMs": 180000,
+    "requestTimeoutMs": 12000,
+    "concurrency": 6
+  },
+  "trust": {
+    "cliRelativePath": "node_modules/dsh-trust-check/bin/trust-check.mjs",
+    "timeoutMs": 600000,
+    "perPackageTimeoutMs": 180000,
+    "concurrency": 2
+  },
+  "sessions": {
+    "maxFileBytes": 67108864,
+    "maxFiles": 400
+  },
+  "history": {
+    "cooldownDays": 7,
+    "periodRetention": 200,
+    "stalePeriods": 2
+  },
+  "capability": {
+    "labels": {
+      "high": "高（可联网 + 可读写/执行）",
+      "medium": "中（单一能力面）",
+      "low": "低（无外部能力）",
+      "unknown": "未测"
+    }
+  },
+  "budget": {
+    "latestTokens": 24000
+  },
+  "scoring": {
+    "formulaVersion": "0.4",
+    "frozenSince": "0.4.0",
+    "frozenUntil": null
+  },
+  "tiers": {
+    "byPlugin": {},
+    "strategicSpikePct": 25
+  },
+  "lenses": {
+    "minPeers": 5
+  }
+}

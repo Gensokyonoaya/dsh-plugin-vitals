@@ -1,0 +1,73 @@
+# CHANGELOG
+
+## 0.5.0 · P2 双轴分类与形态透镜
+
+- 横轴五形态自动推断（guardrail → ui → knowledge → gateway → execution），用户可用 `config.tiers.byPlugin` 覆写；纵轴 SRM 分层按 essential、调用占比与形态默认给出。
+- 每个插件新增 `lensScore`（0–100 绝对分，按形态加权）与 `lensDetail`；同形态内给 `peerRank`，样本 ≥5 才给 `peerPercentile` —— 一律由绝对分派生，不用分位反推。
+- 成本口径分形态：ui 看客户端字节、knowledge 看常驻 token、execution 看单次调用摊销（`tokens / max(calls,1)`），取代「活跃天数」的错误摊销。
+- 健康态 `blocked / action / watch / healthy` 由建议码与开关推出；`DECIDED` 且仍启用归 action，已停用归 watch。
+- 新增 `domain/{classify,lenses,health,admission}.js`；`score.js` 从 14.2KB 拆到 11.5KB（总量汇总与准入逻辑移到 `admission.js`）。
+- `inventory` 采集客户端产物字节（`exports['./client']` → `clientBytes`）；`panelView` 透传形态、透镜、排名、健康态与 `forms`。
+- 面板：评分表加「形态」「透镜」两列、可按形态分组或按行动优先级浏览；词典 120 键中英对齐。
+- `scan` 主表加形态/透镜列，`explain` 显示形态证据与同形态名次。测试 125 例通过。
+- P3/P4 修复：面板组标题用 `th scope=colgroup` 并补 `.pb-group-row` 样式；按形态视图下隐藏无效排序按钮；未知形态进「其他」分组不再消失；`health.unknown` 有文案；`panelView` 透传 `lensDetail`。
+- 安全修复：`report out=` 只能写到插件数据目录内（`resolveReportOut`）；`connection` 存在但无鉴权方法时返回 503 而非放行；`market` 补回 `fetchJson`/`pool`（重构时丢失导致市场维度静默失效）；`tool.js` 补 `ensureDir`/`writeText` 导入（月报曾抛 ReferenceError）。
+- 新增 `build/leak-scan.mjs`（公开前敏感词扫描）与 `build/snapshot-publish.mjs`（白名单快照发布，退役 git subtree）。
+
+## 0.5.0 · P1 五层分层
+
+行为不变的纯结构重构，为后续双轴与市场复用打底。
+
+- 目录按依赖方向重排：`lib/contract/`（工具/命令/路由/skill）→ `lib/app/runtime.js`（编排）→ `lib/domain/`（纯逻辑）、`lib/ingest/collectors/`（采集）、`lib/persist/`（磁盘）。
+- 采集器不再 import 持久层：读写走注入的 `runtime.io`，配置走 `runtime.configOf()`；`domain` 不 import 其它层（`history` 的读写同样经端口）。
+- `compareVersions` / `minorBehind` 抽到 `domain/versions.js`，`market` 改 import 它，消除 domain→ingest 的反向依赖。
+- `build/selfcheck.mjs` 新增分层断言：按 `LAYER_ALLOWED` 检查每个文件的 import，越界即 fail（提示见 `docs/DESIGN.md §2`）。
+- 验证：`node --test` 112 例通过；selfcheck 0 fail / 0 warn / 3 ok（含「分层依赖方向正确（30 个文件）」）；装机后 `plugin_ops status` 与重构前一致。
+
+## 0.5.0（开发中）· P0 改名与数据传承
+
+公开前先在本地完成改名，暂不推送任何仓库。
+
+- 包名 `dsh-plugin-butler` → `dsh-plugin-vitals`，目录同名迁移；patch 行 id `plugin-butler` → `plugin-vitals`，工具名仍是 `plugin_ops`，命令 `/plugin-vitals`，skill 名 `plugin-vitals`。
+- 数据传承：`storages/plugin-butler/` 的 `config.json`、`history.json`、`trust-cache.json` 首启复制到 `storages/plugin-vitals/`（只复制不删，目标已存在不覆盖）；迁移结果写进 state 告警，`status` 可见。
+- 旧配置继续生效：`security.overrides`、`decisions.disableCandidates`、`essential`、`toolOwnership.byTool` 里的旧包名在读取时映射到新名。
+- 旧条目仍算 self：`SELF_NAMES` 含旧包名，升级后自己不会突然开始给自己排名。
+- 路由：新路径 `/api/plugin-vitals/state`；旧路径 `/api/plugin-butler/state` 保留一版，同一鉴权入口并回 `deprecation: true`。
+- 新增 3 例迁移测试（复制、不覆盖、旧名映射）。`node --test` 112 例通过。
+## 0.4.0–0.4.8（2026-11-22 ~ 23，历史摘要）
+
+- **0.4.0**：history v3 双轨（daily/period，7 天冷却结账）、成本分段（2000/6000）+ 高频下限（500 次锁 50）、展示取整、软预算 24,000 与准入门禁、可复制命令、`installedAt` 宽限期、拆 score/format。
+- **0.4.1**：`defaults.json` 清空个人安全豁免（随包分发即供应链漏洞，selfcheck 加断言）；trust 改按包指纹增量（`--dir --spec`，单包 ~3s，命中 0 次 CLI）；收紧 capabilityOnly（凭据+联网组合照常出 P0）；在册交集剔除停用行；扫描进度带 pid 防僵尸。
+- **0.4.2 / 0.4.3**：两次「面板静默失效」修复 —— 压体积删掉样式常量导致 `factory` 抛错（入口消失）、`F16` 未定义导致渲染抛错（面板空白）；补 `node:vm` 沙箱渲染测试。
+- **0.4.4**：趋势火花线在 2 个数据点时不可见，改 SVG 折线（单点居中、面积填充）。
+- **0.4.5 / 0.4.6**：面板五区重构（预算条、分诊卡、可排序可展开健康表、SVG 趋势、底栏口径），口径统一为「最近一次请求」+ 独立行标注，宽屏 1040px，三态筛选。
+- **0.4.7**：优先级锁定（IDLE 先于 WATCH 本已如此，补测试 + 报告 ERRATA）、双口径、usage-cache 过期清理、畸形输入测试、挂起期数与结账倒计时、文档收敛为 README + DESIGN + OPS（01–09 归档）、三处闸门 36KB、`friction.md` + 两周停码。
+- **0.4.8**：selfcheck 的语法检查区分「子进程被拒」与「真语法错」（前者合并为一条 warn），提交闸门不再被迫 `--no-verify`。
+
+## 0.3.0（2026-11-22）
+
+按第二轮专家审查落地「减法 + 固化契约」：建议码 9 → 6（旧码一次性映射）、新增 `IDLE_EXPENSIVE`、效益改「均摊调用 + 活跃天数」、成本改分段曲线、`headerTokens` 改在册交集、工具归属声明优先、安全拆 `capability` 与漏洞红线、`staleWatchlist` 升级月报待办区、`score.js` 拆分；测试 48 例；发布 tag `v0.3.0`。
+
+## 0.2.1（2026-11-22）
+
+- **缓存语义修正（复查发现的 P0 回归）**：`force` 曾绕过 trust 指纹与 market 24h 缓存，`scan force` 每次重跑 ~90s；改为只重算派生数据，`refresh:true` 才重跑内容型采集（99s → 1.4–1.6s）。
+- 新增 `test/cache.test.mjs`；`publish.mjs` 加固（代理传递、HTTP/1.1、postBuffer、重试、`--no-tag`、stale lease 自动 fetch 重试）。
+- 发布 tag `v0.2.1` + Release。
+
+## 0.2.0（2026-11-22）
+
+- GitHub 私有仓库发布链路（subtree split + 临时 GIT_ASKPASS + tag + Release 附件），milestone `0.2.0` 11/11 关闭，基线 tag `v0.1.7`。
+- 安全采集：trust 内容指纹缓存、`scan` 默认后台扫描 + `wait:true`。
+- 评分口径：效益「绝对 + 均摊」各半、成本纳入技能描述、安全闸门压 C、未归属桶、日志格式探针、隐私白名单。
+- 数据与历史：`state.json` v2、`history.json` 记 `signals`、`staleWatchlist`。
+- 工程：`test/` 41 例、`build/selfcheck.mjs`、`build/publish.mjs`、CI。
+
+## 0.1.x（2026-11-21，历史摘要）
+
+- 0.1.1：零工具插件成本 100、零调用按 0 次给 20、工具面双口径、安全分优先级。
+- 0.1.2：`market` 拆分「有可用更新」与「信息未取到」。
+- 0.1.3：`market` 单包失败沿用旧缓存并标 stale。
+- 0.1.4：补 free-search 归属；无工具面插件效益从加权剔除。
+- 0.1.5：修 defaults 模块级缓存坑。
+- 0.1.6：Electron 下 trust-check 用 `ELECTRON_RUN_AS_NODE=1`。
+- 0.1.7：安全回填支持 `{score, note}`；新增 `decisions.disableCandidates` 与 `DISABLE_DECIDED`。
