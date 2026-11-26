@@ -11,6 +11,8 @@
 - 测试 135 例（新增 token 环比、bottleneck 豁免、网关成本、panelView 透传、history tokens 落盘）。
 
 - 发布工具：`build/snapshot-publish.mjs` 幂等（无变更可重跑、tag 已存在跳过）；`build/leak-scan.mjs` 对 CHANGELOG 的迁移历史放行 old-package/old-route。
+- 公开仓快照补 `package.json`/`package-lock.json`/`src`/`test`/四个 build 脚本，CI 可直接 `npm ci` + 构建校验 + 测试。
+- 公开发布：<https://github.com/Gensokyonoaya/dsh-plugin-vitals/releases/tag/v0.5.1>（tgz 附件）；npm 链路以 `npm pack`（50 文件）+ `npm publish --dry-run` 验证，未真正发布。公开仓 CI（npm ci → client --check → selfcheck → node --test）run 45810640801 通过。
 
 
 - explain：自身数据不显示「同形态第 undefined/undefined」，自身行不参与排名。
