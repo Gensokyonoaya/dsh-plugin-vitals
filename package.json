@@ -1,0 +1,15 @@
+{
+  "name": "dsh-plugin-vitals-workspace",
+  "private": true,
+  "type": "module",
+  "description": "开发期工程（不发布）：把 src/client 源码构建成 bundle/client.js。",
+  "scripts": {
+    "build:client": "node build/client.mjs",
+    "check:client": "node build/client.mjs --check",
+    "test": "node --test",
+    "check": "node build/selfcheck.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
