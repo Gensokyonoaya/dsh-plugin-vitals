@@ -7,6 +7,9 @@ description: 本地 DSH 插件运营：每月体检一次，按评分与建议�
 
 > 目标：每个月花 10 分钟，把「贵而不用」的插件清掉、把「该更新」的插件更新掉，
 > 并且让每一次判断都留下可复查的证据。**插件管家只出建议，动手的是你。**
+>
+> 名字要分清：斜杠命令是 `/plugin-vitals`（旧名 `/plugin-ops` 保留到 0.6.0）；
+> Host 工具名一直是 `plugin_ops`，本文里的 `{"action":...}` 都是工具的调用参数。
 
 ## 每月体检（5 步）
 
@@ -28,9 +31,11 @@ description: 本地 DSH 插件运营：每月体检一次，按评分与建议�
 4. **看维护**：`{"action":"market"}`。`UPDATE_ISSUE` 只提示，不代更新；
    `operations.jsonl` 里安装失败过的先查退出码再建议重试。
 
-5. **看供应组合**：`{"action":"status"}` 里的 SRM 分布。`bottleneck`（低频刚需）只能由用户在
-   `config.json` 的 `tiers.byPlugin.<包名>.srm` 人工标注，工具永远不会自动推断 ——
-   自动推断 bottleneck 等于给僵尸插件发免死金牌。标注后它才会豁免闲置类建议。
+5. **看供应组合**：`{"action":"status"}` 里的 SRM 分布。`leverage` 只在「遥测可证」时出现
+   （占工具面 ≥1500 token 且调用 < 50 次），`routine` 是缺省档；`guardrail` 永远不会被判成
+   `leverage`。`bottleneck`（低频刚需）只能由用户在 `config.json` 的 `tiers.byPlugin.<包名>.srm`
+   人工标注，工具永远不会自动推断 —— 自动推断 bottleneck 等于给僵尸插件发免死金牌。
+   标注后它才会豁免闲置/停用类建议（安全红线与更新问题不豁免）。
 
 6. **留档**：`{"action":"report"}` 写月报，然后把结论摘要发给用户：
    - 本期建议了几件事、用户批了哪些；

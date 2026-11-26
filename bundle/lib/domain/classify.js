@@ -17,6 +17,12 @@ const GUARDRAIL = /(safety|guard|policy|ranger|sandbox|firewall|veto|shield)/i;
 const KNOWLEDGE = /(memory|knowledge|recall|obsidian|note|wiki|rag|mnemon|hindsight)/i;
 /** 网关只认「这是 MCP/连接器」的硬证据；普通业务词（office、manager）不算。 */
 const GATEWAY_CAP = /^(mcp|gateway)$/i;
+/**
+ * 包名里的网关词必须带边界：`dsh-mcp-connector`、`dsh-windows-mcp` 命中，
+ * `dsh-mcpfoo` / `notmcp` 不命中（0.5.2 补：只靠工具前缀会把真正的网关包全漏掉，
+ * 因为 mcp 工具被归属规则记在虚拟 owner `mcp:github` 名下，包本体不带 `mcp__` 前缀）。
+ */
+const GATEWAY_NAME = /(^|[-/])mcp($|[-/])/i;
 
 function haystack(plugin) {
   const caps = (plugin?.capabilities ?? plugin?.capability?.caps ?? []).join(' ');
@@ -54,6 +60,7 @@ export function namespacesOf(tools) {
 function gatewayEvidence({ plugin, tools }) {
   const caps = plugin?.capabilities ?? plugin?.capability?.caps ?? [];
   if (tools.some((tool) => String(tool?.name ?? tool ?? '').startsWith('mcp__'))) return '工具名以 mcp__ 开头（MCP 命名空间）';
+  if (GATEWAY_NAME.test(String(plugin?.name ?? ''))) return '包名含 mcp 网关词（硬证据）';
   const capHit = caps.find((cap) => GATEWAY_CAP.test(String(cap)));
   if (capHit !== undefined) return `能力声明含 ${capHit}（硬证据）`;
   const spaces = namespacesOf(tools);
@@ -85,19 +92,13 @@ export function inferForm({ plugin, staticTokens = 0, clientBytes = 0, tools = [
   return { form: 'execution', evidence: ['默认：提供具体能力的执行型插件'] };
 }
 
-const SRM_DEFAULT = {
-  guardrail: 'leverage',
-  knowledge: 'leverage',
-  gateway: 'leverage',
-  ui: 'routine',
-  execution: 'routine',
-};
-
 /**
- * SRM 只做「能由遥测证明」的三档：
+ * SRM 只做「能由遥测证明」的三档（0.5.2 修正）：
  * - strategic：essential 名单内，或调用占比高且调用量大（可证明是主力）；
  * - leverage：占工具面 ≥ leverMinTokens 但调用少（可证明「贵，且没在跑」）；
- * - routine：其余默认。
+ * - routine：其余**全部默认**；形态不再直接决定 SRM。
+ * 早先版本让 guardrail/knowledge/gateway 缺省 leverage，结果 0 token 的安全护栏
+ * 被标成「降本主战场」——没有遥测证据就不该落 leverage。
  * bottleneck（低频刚需）只有业务方知道，**绝不由遥测推断**，只认 config.tiers.byPlugin 的人工标注。
  */
 export function inferSrm({ plugin, form, calls = 0, tokens = 0, totalCalls = 0, config }) {
@@ -110,9 +111,11 @@ export function inferSrm({ plugin, form, calls = 0, tokens = 0, totalCalls = 0, 
     const share = (calls / totalCalls) * 100;
     if (share >= spike && calls >= 50) return { srm: 'strategic', evidence: [`调用占比 ${share.toFixed(1)}% ≥ ${spike}%`] };
   }
-  if (tokens >= leverMinTokens && calls < 50) return { srm: 'leverage', evidence: [`占用 ${tokens} token 但调用 ${calls} 次`] };
-  const base = SRM_DEFAULT[form] ?? 'routine';
-  return { srm: base, evidence: [`形态默认（${form} → ${base}）`] };
+  // 安全护栏不算「降本主战场」：即使常驻成本高，也应该由人工标 bottleneck 或维持 routine。
+  if (form !== 'guardrail' && tokens >= leverMinTokens && calls < 50) {
+    return { srm: 'leverage', evidence: [`占用 ${tokens} token 但调用 ${calls} 次（遥测可证）`] };
+  }
+  return { srm: 'routine', evidence: ['无遥测证据，缺省 routine'] };
 }
 
 /**

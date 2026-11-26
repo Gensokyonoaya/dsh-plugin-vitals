@@ -1,6 +1,9 @@
 # 插件管家 · 运营（OPS）
 
 > 0.4.7 起，节奏、门禁、排障与发布都在这一篇；设计口径见 `DESIGN.md`。
+>
+> 名字：斜杠命令 `/plugin-vitals`（旧名 `/plugin-ops` 保留到 0.6.0）；Host 工具名固定为 `plugin_ops`，
+> 下文 `plugin_ops action=...` 都是工具调用。
 
 ## 1. 节奏：一次 report = 一期
 
@@ -45,8 +48,11 @@ plugin_ops action=status    # 看 admission.blockReasons：p0-unverified / over-
 | 「距上次结账」 | 治理节奏；期内重复 report 只覆盖 |
 | 待办卡里的「N 期」 | 已连续挂起 N 期未处置，建议这次给结论 |
 | 能力面「高/中/低」 | 只是能力声明（可联网/可读写），不等于有漏洞 |
+| 表格「形态」列 | 横轴五形态；形态决定看哪个透镜，不改分数权重 |
+| 「供应组合」行 | 纵轴 SRM：strategic / leverage / routine，`bottleneck` 只认人工标注；`leverage` 必须有遥测证据 |
 | `P0_SECURITY` | 缺陷型红线未核实，先读代码 |
 | `IDLE_EXPENSIVE` | 贵而不用；它压住 WATCH，不会再出现两个码 |
+| `DISABLE_CANDIDATE` | D 级且 0 调用；与 `IDLE_EXPENSIVE` 可同时出现（前者看等级，后者看开销） |
 | `DECIDED` | 你已拍板停用；执行后重跑一次复核 |
 
 ## 4. 决策写在 config.json（不由插件代写）

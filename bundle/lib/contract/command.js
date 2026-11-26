@@ -7,7 +7,7 @@
 import { ensureState } from '../app/runtime.js';
 import { scanText, statusText, costText, usageText, marketText, verdictText, explainText } from '../domain/format.js';
 
-const USAGE = '用法：/plugin-ops [status|scan|cost|usage|market|verdict|report|explain <插件名>]';
+const USAGE = '用法：/plugin-vitals [status|scan|cost|usage|market|verdict|report|explain <插件名>]（旧名 /plugin-ops 仍可用到 0.6.0）';
 
 export function registerCommand(sctx, runtime) {
   const register = sctx?.commands?.register;
@@ -15,8 +15,8 @@ export function registerCommand(sctx, runtime) {
     runtime.logger.warn('[plugin-vitals] commands 服务不可用，跳过命令注册');
     return;
   }
-  const disposable = register.call(sctx.commands, {
-    name: 'plugin-ops',
+  const definition = {
+    name: 'plugin-vitals',
     description: '插件运营速查：评分、成本、用量、建议（只读）',
     input: { hint: 'status | scan | cost | usage | market | verdict | report | explain <name>' },
     async handler(invocation) {
@@ -50,6 +50,10 @@ export function registerCommand(sctx, runtime) {
         return { kind: 'error', text: `采集失败：${error instanceof Error ? error.message : String(error)}` };
       }
     },
-  });
-  if (typeof disposable === 'function') runtime.disposers.push(disposable);
+  };
+  // 主名 + 旧名并存：改名后老用户的肌肉记忆还在，旧名保留到 0.6.0 并在描述里标注弃用。
+  for (const [name, note] of [['plugin-vitals', ''], ['plugin-ops', '（旧名，0.6.0 移除）']]) {
+    const disposable = register.call(sctx.commands, { ...definition, name, description: `${definition.description}${note}` });
+    if (typeof disposable === 'function') runtime.disposers.push(disposable);
+  }
 }

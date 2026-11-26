@@ -2,13 +2,13 @@
 // 用法：node build/selfcheck.mjs（在项目根或工作区根都行，自动定位项目目录）
 // 被 build/check.mjs 复用：verify() 允许调用方注入 fail/warn/pass 与文件清单。
 import fs from 'node:fs';
-import { renderParams, BEGIN, END } from './params.mjs';
+import { renderParamsFile } from './params.mjs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 // 0.4.7：活文档收敛为三篇；01–09 已归档到 archive/2026-11/dsh-plugin-vitals-docs/
-const REQUIRED_DOCS = ['DESIGN.md', 'OPS.md', 'ARCHIVE.md'];
+const REQUIRED_DOCS = ['DESIGN.md', 'OPS.md', 'PARAMS.md', 'ARCHIVE.md'];
 const REQUIRED_DEFAULT_KEYS = [
   'weights',
   'grades',
@@ -241,23 +241,21 @@ export function verify({ projectDir, files, fail, warn, pass, read, exists, rel,
     }
   }
 
-  // 参数表闸门：docs/DESIGN.md 里那段表必须与 defaults.json 一致，否则「文档说一套、代码做一套」。
-  const designPath = path.join(projectDir, 'docs', 'DESIGN.md');
+  // 参数表闸门：docs/PARAMS.md 整篇由 defaults.json 生成，比对整篇而非片段。
+  // 单列一篇是为了让正文文档（DESIGN/OPS）不因参数表膨胀而超 15KB 线。
+  const paramsDocPath = path.join(projectDir, 'docs', 'PARAMS.md');
   const paramsDefaults = path.join(projectDir, 'bundle', 'defaults.json');
-  if (exists(designPath) && exists(paramsDefaults)) {
+  if (exists(paramsDocPath) && exists(paramsDefaults)) {
     try {
       const defaults = JSON.parse(fs.readFileSync(paramsDefaults, 'utf8'));
-      const design = fs.readFileSync(designPath, 'utf8');
-      const block = design.match(new RegExp(`${BEGIN}\\n([\\s\\S]*?)\\n${END}`));
-      if (block === null) {
-        fail('docs/DESIGN.md', '缺少 <!-- params:begin --> / <!-- params:end --> 参数表标记');
-      } else if (block[1].trim() !== renderParams(defaults).trim()) {
-        fail('docs/DESIGN.md', '参数表与 defaults.json 不一致：请运行 node build/params.mjs --write');
+      const actual = fs.readFileSync(paramsDocPath, 'utf8');
+      if (actual.trim() !== renderParamsFile(defaults).trim()) {
+        fail('docs/PARAMS.md', '参数表与 defaults.json 不一致：请运行 node build/params.mjs --write');
       } else {
         pass('参数表与 defaults.json 一致');
       }
     } catch (error) {
-      warn('docs/DESIGN.md', `参数表校验未执行：${error.message}`);
+      warn('docs/PARAMS.md', `参数表校验未执行：${error.message}`);
     }
   }
 

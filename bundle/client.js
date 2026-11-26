@@ -1,4 +1,4 @@
-/* built from src/client @ f749afe5d34f66e9 — run "node build/client.mjs" after editing src */
+/* built from src/client @ e02f8bdd4d0de6ce — run "node build/client.mjs" after editing src */
 window.__ModuleLoader__.load({
 id: 'dsh-plugin-vitals',
 factory(require) {
@@ -36,7 +36,7 @@ var ButlerClient=(()=>{var ke=Object.create;var W=Object.defineProperty;var we=O
 .${o}-group-row{padding:6px 8px;background:${n.bgLayer2};color:${n.labelSecondary};font-weight:600;text-align:left;border-bottom:1px solid ${n.borderL2}}
 .${o}-tr{cursor:pointer}
 .${o}-tr:focus-visible,.${o}-button:focus-visible{outline:2px solid ${n.brand};outline-offset:1px}
-.${o}-grade{display:inline-block;min-width:18px;text-align:center;padding:0 4px;border-radius:${n.radiusXs};color:${n.labelPrimary};border:1px solid ${n.borderL3}}
+.${o}-grade{display:inline-block;min-width:18px;text-align:center;padding:0 4px;border-radius:${n.radiusXs};color:${n.labelPrimary};border:2px solid ${n.borderL3};font-weight:600}
 .${o}-grade-A{border-color:${n.success}}
 .${o}-grade-C{border-color:${n.warn}}
 .${o}-grade-D{border-color:${n.error}}

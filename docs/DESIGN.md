@@ -146,7 +146,7 @@ calls ≥ 500         : cost = max(cost, 50)            # 高频基础设施下�
 
 - `daily`：每次 scan/status 重新采集时写；`period`：`report` 结账时写，冷却期内（`history.cooldownDays = 7`）覆盖同一期。
 - 连续性只看 `period`；`report` 即「一期」，不再用「月度/季度」两套词。
-- `formulaVersion = '0.5.1'`、`frozenSince = '0.5.0'`：0.5.1 只收紧判定与补充环比，不改权重与分档公式；冻结期内不改权重/阈值/分档，改则升 minor。
+- `formulaVersion = '0.5.2'`、`frozenSince = '0.5.2'`：0.5.2 调整了 gateway 证据与 leverage 判据（`lensScore` 会结构性跳变），故升 minor；冻结期内不改权重/阈值/分档，改则升 minor。
 - `cadence`：`status`/面板显示「距上次结账 X 天（冷却 7 天）」，没有 period 时显示「尚未结账」。
 
 ### 双轴：形态（横）与供应组合（纵）
@@ -176,35 +176,18 @@ calls ≥ 500         : cost = max(cost, 50)            # 高频基础设施下�
 
 **健康态**：由建议码与开关推出 `blocked / action / watch / healthy` —— 分数回答「好不好」，健康态回答「要不要动手」。
 
-## 5. 关键参数（由 defaults.json 生成）
+## 5. 关键参数
 
-<!-- params:begin -->
-| 参数 | 取值 |
-| --- | --- |
-| 评分权重 | security 25 / benefit 30 / cost 25 / reliability 10 / maintenance 10 |
-| 等级阈值 | A≥80 / B≥65 / C≥50 / D≥0 |
-| 安全分档 | green 100 / yellow 65 / red 30 / 未测 55 / 未核实红线 −20 |
-| 效益分档 | 未测 60，essential 下限 70，窗口 30 天 |
-| 成本曲线 | 软上限 2000 / 硬上限 6000 / 软段扣 20 分；4.45 B/token；高频下限 500 次→50 分 |
-| 可靠性 | 错误率线性，安装失败每次 −15，下限 40 |
-| 维护分档 | ≤30天 100 / ≤90天 85 / ≤180天 70 / ≤365天 50 / ≤null天 30；无源 60；落后 ≥2 minor −10 |
-| 宽限期 | 新装 30 天；闲置 14 天（≤3 次且 >1500 token）；停用候选 30 天 |
-| 形态/组合阈值 | strategic 占比 25%；leverage ≥1500 token；环比基线 7 天 / 下限 200 token / 报警 50%；同组百分位 ≥5 |
-| 软预算 | 24000 token/请求 |
-| 治理时钟 | 冷却 7 天；daily 保留 120 条；period 保留 200 条 |
-| 缓存 | trust 30 天 / market 24 小时 / usage 6 小时 |
-| 会话扫描上限 | 64MB / 400 文件 |
-| trust 超时 | 全量 600s；单包 180s；并发 2 |
-<!-- params:end -->
+权重、分档、宽限期、预算等数字见 [PARAMS.md](PARAMS.md)（由 `bundle/defaults.json` 生成，CI 校验整篇一致）。
 
-## 5. 隐私与数据边界
+## 6. 隐私与数据边界
 
 - 只读文件：`$DSH_HOME/sessions/**/session.v4.jsonl.zstd`、`profiles/*/package.json`、各包 `cordis.patch.yml`、`logs/plugin-operations/operations.jsonl`、`storages/dsh-context`（可选）。
-- 会话日志按行预筛 `"type"` 后只解析 `tool/call`、`tool/result`、`request/header`；错误判据只取 `content[0].text` 前 400 字符，**正文与参数不落事实、不进缓存、不进报告**。
+- 会话日志预筛 `"type"` 后只解析 `tool/call`/`tool/result`/`request/header`；错误只取 `content[0].text` 前 400 字；**正文与参数不落事实、不进缓存、不进报告**。
 - 网络只访问：`registry.npmjs.org`、`api.npmjs.org`（版本/下载量）；`dsh-trust-check` 子进程本地运行（`--dir`/`--spec`/`--profile`）。
-- 凭据：不读 `~/.dsh/.credentials.yaml`；插件只需要本机 PAT 时由 `build/publish.mjs`/`release.mjs` 读取 `mcp_connector.json`，只经临时 `GIT_ASKPASS` 传给 git，不写 `.git/config`、不进命令行。
+- 凭据：不读 `~/.dsh/.credentials.yaml`；`build/publish.mjs`/`release.mjs` 从 `mcp_connector.json` 取 PAT，只经临时 `GIT_ASKPASS` 传给 git，不写 `.git/config`、不进命令行。
 
-## 6. UI（五区）
+## 7. UI（五区）
 
 | 区 | 内容 | 关键交互 |
 | --- | --- | --- |
@@ -220,9 +203,9 @@ calls ≥ 500         : cost = max(cost, 50)            # 高频基础设施下�
 
 **体积策略**：客户端是浏览器本地代码，不消耗模型 token（模型只见 `plugin_ops` schema 378 + SKILL 描述）。闸门统一 **36KB**（ws-check / selfcheck / build 三处一致），只为防失控，不要求为字节数删功能。
 
-**三次静默失效的防线**：0.4.1 图标消失（`factory` 抛错 → 槽位不注册）、0.4.3 面板空白（渲染期缺常量 → 错误边界吞掉）、0.4.4 火花线不可见（数据点太少）。现在由「跑起来」的测试兜底：沙箱加载 + 渲染两遍 + 契约测试（真实 `panelView` 输出）。
+**三次静默失效的防线**：0.4.1 图标消失（`factory` 抛错）、0.4.3 面板空白（渲染期缺常量）、0.4.4 火花线不可见（点太少）。现由「跑起来」的测试兜底：沙箱加载 + 渲染两遍 + 契约测试。
 
-## 7. 明确不做
+## 8. 明确不做
 
 - 不启停/卸载/改宿主配置（0.5.0 只写自己的 `config.json` 账本）。
 - 不发布 npm；不监听宿主工具注册事件（暂无公开接口）；不引入前端框架；不迁 TypeScript。

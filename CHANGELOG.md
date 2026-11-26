@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.5.2（2026-11-26）
+
+- **gateway 归位**：包名含网关词（`(^|[-/])mcp($|[-/])`）也算硬证据。0.5.1 只认工具前缀，导致 `dsh-mcp-connector` 这类真网关因为 mcp 工具被归属到虚拟 owner `mcp:github` 而判成 execution，网关形态一度归零。
+- **SRM 收紧**：删掉「按形态缺省 leverage」，所有形态缺省 `routine`；`leverage` 只认遥测可证（占用 ≥ `tiers.leverMinTokens` 且调用 < 50 次）；`guardrail` 再贵也不落 `leverage`。实测：strategic 1 / leverage 3 / routine 21 / bottleneck 0。
+- **健康态补漏**：`WATCH` 覆盖 D 级（撤销停用决策后不能落 healthy）；`IDLE_EXPENSIVE` 与 `DISABLE_CANDIDATE` 保持可同时出现（前者按开销、后者按等级），优先级仍是 IDLE 压住 WATCH。
+- **撤销 `dsh-univer-office` 停用决策**：用户重新启用后从 `decisions.disableCandidates` 移除，不加任何野字段；它现在按 execution 计分，健康态由建议码推出。
+- **命令名收口**：主名 `/plugin-vitals`，旧名 `/plugin-ops` 作为弃用别名保留到 0.6.0（描述里注明）；**Host 工具名始终是 `plugin_ops`**，README/SKILL/OPS 已显式区分。
+- **参数表单列一篇**：`build/params.mjs` 改为生成 `docs/PARAMS.md`（整篇由 `defaults.json` 生成、CI 校验整篇），DESIGN/OPS 只链接，正文不再被参数表顶过 15KB。
+- **`formulaVersion` 升到 `'0.5.2'`**：gateway 归位会让 `lensScore` 结构性跳变，按冻结约定升 minor。
+- **面板徽标对比度**：等级徽标边框 2px + 主文本色 + 半粗，暗色下不再靠 1px 细线区分。
+- **新增测试**：gateway 名称正/负例、SRM 三条判据、命令双注册、WATCH 覆盖 D、IDLE 与 DISABLE 可并存、空 profile 端到端（`fs.mkdtempSync` 真实空目录）。
+
 ## 0.5.1（2026-11-26）
 
 - **分类收紧**：gateway 只认硬证据（`mcp__` 工具名、能力精确含 `mcp`/`gateway`、≥2 个显式命名空间 `__`/`:`）；单下划线前缀不再算网关。`knowledge` 移到 `ui` 之前（带面板的记忆/技能插件也要接受常驻 token 审计）。

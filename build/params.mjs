@@ -2,8 +2,9 @@
  * 参数表：把 defaults.json 里「会被解读成结论」的数字渲染成 Markdown。
  *
  * 目的不是文档好看，而是**防止文档与代码各说一套**：
- * docs/DESIGN.md 里夹一段 <!-- params:begin --> … <!-- params:end -->，
- * selfcheck / CI 用 --check 比对，不一致就红。
+ * docs/PARAMS.md 整篇由本脚本生成（文件头 + 包裹标记），selfcheck / CI 用 --check
+ * 比对整篇，不一致就红。DESIGN.md / OPS.md 只链接过来，参数表再长也不会把
+ * 正文文档顶过 15KB 线。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,6 +12,13 @@ import { fileURLToPath } from 'node:url';
 
 export const BEGIN = '<!-- params:begin -->';
 export const END = '<!-- params:end -->';
+export const HEADER = `# 关键参数（自动生成）
+
+> 本文件由 \`node build/params.mjs --write\` 从 \`bundle/defaults.json\` 生成，**请勿手改**。
+> 想调数值就改 defaults.json 或用户 config.json，再重建本文件；CI 会校验两者一致。
+
+DESIGN.md 讲「为什么这样定」，本文件只讲「现在是多少」——两者都被机器校验。
+`;
 
 const rows = [
   ['评分权重', (d) => Object.entries(d.weights ?? {}).map(([k, v]) => `${k} ${v}`).join(' / ')],
@@ -55,32 +63,31 @@ export function replaceParams(markdown, defaults) {
   return `${markdown.slice(0, begin)}${wrapParams(defaults)}${markdown.slice(end + END.length)}`;
 }
 
+/** 整篇 PARAMS.md 的内容（--check 与 --write 共用）。 */
+export function renderParamsFile(defaults) {
+  return `${HEADER}\n${wrapParams(defaults)}\n`;
+}
+
 const selfPath = fileURLToPath(import.meta.url);
 const isMain = process.argv[1] !== undefined && path.resolve(process.argv[1]) === path.resolve(selfPath);
 
 if (isMain) {
   const projectDir = path.resolve(path.dirname(selfPath), '..');
   const defaults = JSON.parse(fs.readFileSync(path.join(projectDir, 'bundle', 'defaults.json'), 'utf8'));
-  const designPath = path.join(projectDir, 'docs', 'DESIGN.md');
-  const design = fs.readFileSync(designPath, 'utf8');
+  const targetPath = path.join(projectDir, 'docs', 'PARAMS.md');
+  const expected = renderParamsFile(defaults);
   const mode = process.argv.includes('--write') ? 'write' : 'check';
   if (mode === 'write') {
-    const next = replaceParams(design, defaults);
-    if (next === null) {
-      console.error('DESIGN.md 缺少 params 标记');
-      process.exit(1);
-    }
-    fs.writeFileSync(designPath, next);
-    console.log('已更新 docs/DESIGN.md 的参数表');
+    fs.writeFileSync(targetPath, expected);
+    console.log('已更新 docs/PARAMS.md');
   } else {
-    const expected = renderParams(defaults);
-    const m = design.match(new RegExp(`${BEGIN}\\n([\\s\\S]*?)\\n${END}`));
-    if (m === null) {
-      console.error('DESIGN.md 缺少 <!-- params:begin --> / <!-- params:end --> 标记');
+    const actual = fs.existsSync(targetPath) ? fs.readFileSync(targetPath, 'utf8') : null;
+    if (actual === null) {
+      console.error('缺少 docs/PARAMS.md：跑 node build/params.mjs --write 后提交');
       process.exit(1);
     }
-    if (m[1].trim() !== expected.trim()) {
-      console.error('参数表与 defaults.json 不一致：跑 node build/params.mjs --write 后提交');
+    if (actual.trim() !== expected.trim()) {
+      console.error('docs/PARAMS.md 与 defaults.json 不一致：跑 node build/params.mjs --write 后提交');
       process.exit(1);
     }
     console.log('参数表与 defaults.json 一致');

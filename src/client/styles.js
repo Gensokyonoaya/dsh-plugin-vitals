@@ -61,7 +61,7 @@ export const css = `
 .${PREFIX}-group-row{padding:6px 8px;background:${tokens.bgLayer2};color:${tokens.labelSecondary};font-weight:600;text-align:left;border-bottom:1px solid ${tokens.borderL2}}
 .${PREFIX}-tr{cursor:pointer}
 .${PREFIX}-tr:focus-visible,.${PREFIX}-button:focus-visible{outline:2px solid ${tokens.brand};outline-offset:1px}
-.${PREFIX}-grade{display:inline-block;min-width:18px;text-align:center;padding:0 4px;border-radius:${tokens.radiusXs};color:${tokens.labelPrimary};border:1px solid ${tokens.borderL3}}
+.${PREFIX}-grade{display:inline-block;min-width:18px;text-align:center;padding:0 4px;border-radius:${tokens.radiusXs};color:${tokens.labelPrimary};border:2px solid ${tokens.borderL3};font-weight:600}
 .${PREFIX}-grade-A{border-color:${tokens.success}}
 .${PREFIX}-grade-C{border-color:${tokens.warn}}
 .${PREFIX}-grade-D{border-color:${tokens.error}}

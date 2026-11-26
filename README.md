@@ -35,7 +35,7 @@
 # plugin_manager action=install_bundle target=<workspace>/projects/dsh-plugin-vitals/bundle
 ```
 
-装好后：侧栏出现「插件管家」面板；命令 `/plugin-ops`；工具 `plugin_ops`。
+装好后：侧栏出现「插件管家」面板；斜杠命令 `/plugin-vitals`（旧名 `/plugin-ops` 保留到 0.6.0）；Host 工具名 `plugin_ops`（工具名不随命令改名）。
 
 ## 关键约束
 
