@@ -1,0 +1,211 @@
+import React from 'react';
+import { PREFIX, badge, barWidth } from '../styles.js';
+import { say, fmtTokens, fmtPercent, fixed, stamp } from '../util.js';
+import { VERDICT_CODES } from '../locale.js';
+
+const h = React.createElement;
+const c = (name) => `${PREFIX}-${name}`;
+const SORTS = [
+  { id: 'grade', key: 'sort.grade' },
+  { id: 'cost', key: 'sort.cost' },
+  { id: 'calls', key: 'sort.calls' },
+];
+const FILTERS = [
+  { id: 'all', key: 'filter.all' },
+  { id: 'surface', key: 'filter.surface' },
+  { id: 'attention', key: 'filter.attention' },
+];
+const DIMS = ['security', 'benefit', 'cost', 'reliability', 'maintenance'];
+const FORMS = ['guardrail', 'gateway', 'knowledge', 'ui', 'execution'];
+const VIEWS = [
+  { id: 'form', key: 'view.form' },
+  { id: 'action', key: 'view.action' },
+];
+const CAP_KEYS = { high: 'cap.high', medium: 'cap.medium', low: 'cap.low', unknown: 'cap.unknown' };
+
+function attention(plugin) {
+  return (plugin.verdicts ?? []).length > 0 || plugin.grade === 'C' || plugin.grade === 'D' || plugin.gradeGate === 'security';
+}
+
+function sorted(plugins, sort) {
+  const list = [...plugins];
+  if (sort === 'cost') list.sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));
+  else if (sort === 'calls') list.sort((a, b) => (b.calls ?? 0) - (a.calls ?? 0));
+  else if (sort === 'grade') list.sort((a, b) => (a.score ?? 101) - (b.score ?? 101));
+  else list.sort((a, b) => (a.lensScore ?? 101) - (b.lensScore ?? 101));
+  return list;
+}
+
+function DimRow({ label, value, children }) {
+  const ratio = Math.max(0, Math.min(1, (value ?? 0) / 100));
+  return h('div', { className: c('dim-row') }, [
+    h('span', { key: 'l', className: c('dim') }, label),
+    h('div', { key: 'b', className: c('bar') }, h('div', { className: c('bar-fill'), style: { width: barWidth(ratio) } })),
+    h('span', { key: 'v', className: c('right') }, children ?? fixed(value)),
+  ]);
+}
+
+function Drawer({ plugin, t }) {
+  const dims = plugin.dims ?? {};
+  const benefit = plugin.benefitDetail;
+  const facts = [
+    plugin.form
+      ? `${t('col.form')}：${t(`form.${plugin.form}`)}（${plugin.formSource === 'override' ? t('override.user') : t('override.auto')}）· ${t('col.lens')} ${Math.round(plugin.lensScore ?? 0)}`
+      : null,
+    plugin.srm ? `${t('col.srm')}：${t(`srm.${plugin.srm}`)}` : null,
+    plugin.lensDetail
+      ? `${t('drawer.lensDetail')}：${Object.entries(plugin.lensDetail)
+          .filter(([, value]) => typeof value === 'number')
+          .map(([key, value]) => `${key} ${Math.round(value)}`)
+          .join(' · ')}`
+      : null,
+    plugin.capability ? `${t('drawer.capability')}：${plugin.capability.label ?? plugin.capability.level ?? '—'}` : null,
+    `${t('drawer.errorRate')}：${fmtPercent(plugin.errorRate)}`,
+    `${t('drawer.installedAt')}：${stamp(plugin.installedAt)}${plugin.installedAtSource ? `（${plugin.installedAtSource}）` : ''}`,
+    `${t('drawer.static')}：${fmtTokens(plugin.staticTokens ?? 0)} token`,
+    plugin.updateAvailable ? `${t('drawer.update')}：${plugin.version} → ${plugin.latest}` : null,
+    plugin.gradeGate === 'security' ? t('gate.security') : null,
+    (plugin.verdicts ?? []).length > 0
+      ? `${t('advice.title')}：${(plugin.verdicts ?? []).map((code) => (VERDICT_CODES.includes(code) ? t(`advice.${code}`) : code)).join('、')}`
+      : null,
+  ].filter(Boolean);
+  return h('tr', null, h('td', { colSpan: 7, className: c('drawer') }, [
+    h('div', { key: 'd', className: c('title') }, t('drawer.dims')),
+    ...DIMS.map((dim) => h(DimRow, { key: dim, label: t(`dim.${dim}`), value: dims[dim] })),
+    benefit
+      ? h('div', { key: 'bd', className: c('dim') },
+          `benefit ${fixed(benefit.perTool)} + ${benefit.activeDays}天 ${fixed(benefit.active)} / ${benefit.toolCount} 工具`)
+      : null,
+    ...facts.map((fact) => h('div', { key: fact, className: c('dim') }, fact)),
+  ]));
+}
+
+function statusPills(plugin, t) {
+  const pills = [];
+  if (!plugin.enabled) pills.push(h('span', { key: 'd', className: c('pill') }, t('status.disabled')));
+  const level = plugin.capability && plugin.capability.level;
+  if (level) {
+    const key = CAP_KEYS[level] ?? 'cap.unknown';
+    pills.push(h('span', {
+      key: 'c',
+      className: `${c('pill')}${level === 'high' ? ` ${c('pill-warn')}` : ''}`,
+    }, t(key)));
+  }
+  if (plugin.gradeGate === 'security') pills.push(h('span', { key: 'g', className: `${c('pill')} ${c('pill-danger')}` }, t('col.gate')));
+  return pills.length === 0 ? h('span', { className: c('dim') }, '—') : pills;
+}
+
+export function PluginTable({ plugins, t }) {
+  const list = plugins ?? [];
+  const [sort, setSort] = React.useState('grade');
+  const [filter, setFilter] = React.useState('all');
+  const [open, setOpen] = React.useState(null);
+  const [view, setView] = React.useState('form');
+  const filtered = filter === 'attention'
+    ? list.filter(attention)
+    : filter === 'surface'
+      ? list.filter((plugin) => (plugin.tokens ?? 0) > 0 || (plugin.calls ?? 0) > 0)
+      : list;
+  // 按形态浏览时，组内按透镜分排；按行动浏览时尊重用户选的排序。
+  const visible = sorted(filtered, view === 'form' ? 'lens' : sort);
+  if (list.length === 0) {
+    return h('div', { className: c('card') }, [
+      h('div', { key: 't', className: c('title') }, say(t, 'table.title', { count: 0 })),
+      h('div', { key: 'e', className: c('dim') }, t('table.empty')),
+    ]);
+  }
+  const head = ['col.grade', 'col.form', 'col.lens', 'col.plugin', 'col.tokens', 'col.calls', 'col.status'];
+  const body = [];
+  const groups = view === 'form'
+    ? FORMS.map((form) => ({ form, items: visible.filter((plugin) => (plugin.form ?? 'execution') === form) }))
+      .concat([{ form: '__other', items: visible.filter((plugin) => !FORMS.includes(plugin.form ?? 'execution')) }])
+      .filter((group) => group.items.length > 0)
+    : [{ form: null, items: visible }];
+  for (const group of groups) {
+    if (group.form !== null) {
+      body.push(h('tr', { key: `g:${group.form}` }, h('th', { colSpan: head.length, scope: 'colgroup', className: c('group-row') },
+        `${t(group.form === '__other' ? 'advice.other' : `form.${group.form}`)} · ${group.items.length}`)));
+    }
+    for (const plugin of group.items) {
+    body.push(h('tr', {
+      key: plugin.name,
+      className: c('tr'),
+      tabIndex: 0,
+      'aria-expanded': open === plugin.name,
+      onClick: () => setOpen(open === plugin.name ? null : plugin.name),
+      onKeyDown: (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          setOpen(open === plugin.name ? null : plugin.name);
+        }
+      },
+    }, [
+      h('td', { key: 'g', className: c('td') }, h('span', { className: badge(plugin.grade) }, plugin.grade)),
+      view === 'action' ? h('td', { key: 'f', className: c('td') }, t(`form.${plugin.form ?? 'execution'}`)) : null,
+      h('td', { key: 'l', className: `${c('td')} ${c('num')}` }, [
+        h('span', { key: 'v' }, plugin.lensScore === null ? '—' : String(Math.round(plugin.lensScore ?? 0))),
+        (plugin.peerCount ?? 0) >= 3
+          ? h('span', { key: 'r', className: c('dim') }, ` ${say(t, 'peer.rank', { rank: plugin.peerRank ?? 0, count: plugin.peerCount ?? 0 })}`)
+          : null,
+      ]),
+      h('td', { key: 'n', className: c('name') }, [
+        h('span', { key: 'c', className: c('caret'), 'aria-hidden': 'true' }, open === plugin.name ? '▾' : '▸'),
+        plugin.name,
+      ]),
+      h('td', {
+        key: 't',
+        className: `${c('td')} ${c('num')}${(plugin.tokens ?? 0) === 0 ? ` ${c('zero')}` : ''}`,
+      }, fmtTokens(plugin.tokens)),
+      h('td', {
+        key: 'c',
+        className: `${c('td')} ${c('num')}${(plugin.calls ?? 0) === 0 ? ` ${c('zero')}` : ''}`,
+      }, String(plugin.calls ?? 0)),
+      h('td', { key: 'e', className: c('td') }, h('div', { className: c('row') }, statusPills(plugin, t))),
+    ]));
+    if (open === plugin.name) body.push(h(Drawer, { key: plugin.name + ':drawer', plugin, t }));
+    }
+  }
+  return h('div', { className: c('card') }, [
+    h('div', { key: 't', className: `${c('row')} ${c('between')}` }, [
+      h('div', { key: 'title' }, [
+        h('span', { key: 'x', className: c('title') }, say(t, 'table.title', { count: visible.length })),
+        h('span', { key: 'h', className: c('hint') }, t('triage.hint')),
+      ]),
+      h('div', { key: 'tools', className: c('row') }, [
+        ...VIEWS.map((option) => h('button', {
+          key: option.id,
+          type: 'button',
+          className: `${c('button')}${view === option.id ? ` ${c('button-active')}` : ''}`,
+          'aria-pressed': view === option.id,
+          onClick: () => setView(option.id),
+        }, t(option.key))),
+        ...(view === 'action' ? SORTS.map((option) => h('button', {
+          key: option.id,
+          type: 'button',
+          className: `${c('button')}${sort === option.id ? ` ${c('button-active')}` : ''}`,
+          'aria-pressed': sort === option.id,
+          onClick: () => setSort(option.id),
+        }, t(option.key))) : []),
+        ...FILTERS.map((option) => h('button', {
+          key: option.id,
+          type: 'button',
+          className: `${c('button')}${filter === option.id ? ` ${c('button-active')}` : ''}`,
+          'aria-pressed': filter === option.id,
+          onClick: () => setFilter(option.id),
+        }, t(option.key))),
+      ]),
+    ]),
+    visible.length === 0
+      ? h('div', { key: 'empty', className: c('dim') }, t('table.filteredEmpty'))
+      : null,
+    h('div', { key: 'w', className: c('scroll') },
+      h('table', { className: c('table'), 'aria-label': t('table.caption') }, [
+        h('thead', { key: 'h' }, h('tr', null, head.map((key) => h('th', {
+          key,
+          scope: 'col',
+          className: `${c('th')}${['col.lens', 'col.tokens', 'col.calls'].includes(key) ? ` ${c('num')}` : ''}`,
+        }, t(key))))),
+        h('tbody', { key: 'b' }, body),
+      ])),
+  ]);
+}
