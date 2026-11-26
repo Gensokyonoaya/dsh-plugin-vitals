@@ -66,6 +66,10 @@ export function statusText(state, scan = null) {
   if (Object.keys(caps).length > 0) {
     lines.push(`能力面：高 ${caps.high ?? 0} / 中 ${caps.medium ?? 0} / 低 ${caps.low ?? 0}（只作提示，不直接扣分）`);
   }
+  const srm = state.totals?.bySrm ?? {};
+  if (Object.keys(srm).length > 0) {
+    lines.push(`供应组合：战略 ${srm.strategic ?? 0} / 杠杆 ${srm.leverage ?? 0} / 瓶颈 ${srm.bottleneck ?? 0} / 常规 ${srm.routine ?? 0}（瓶颈只能人工标注）`);
+  }
   const advice = groupVerdicts(state.plugins);
   if (advice.length === 0) {
     lines.push('当前没有需要处置的建议。');
@@ -146,8 +150,10 @@ export function explainText(state, name) {
     plugin.gradeGate === 'security' ? `；安全闸门：红线未核实，等级上限 C` : '';
   const lines = [
     `${plugin.name}@${plugin.version ?? '?'} · ${plugin.grade} · ${plugin.score} 分${plugin.self ? '（自身）' : ''}${gateNote}`,
-    `  形态 ${plugin.form}（${plugin.formSource === 'override' ? '用户指定' : '自动推断'}）+ 供应组合 ${plugin.srm}（${plugin.srmSource === 'override' ? '用户指定' : '自动推断'}）；透镜 ${plugin.lensScore} 分，同形态第 ${plugin.peerRank}/${plugin.peerCount}${plugin.peerPercentile === null ? '' : `（前 ${plugin.peerPercentile}%）`}`,
+    `  形态 ${plugin.form}（${plugin.formSource === 'override' ? '用户指定' : '自动推断'}）+ 供应组合 ${plugin.srm}（${plugin.srmSource === 'override' ? '用户指定' : '自动推断'}）；透镜 ${plugin.lensScore} 分${plugin.self ? '' : `，同形态第 ${plugin.peerRank ?? '—'}/${plugin.peerCount ?? '—'}${plugin.peerPercentile === null || plugin.peerPercentile === undefined ? '' : `（前 ${plugin.peerPercentile}%）`}`}`,
     `  形态证据：${(plugin.formEvidence ?? []).join('；')}`,
+    ...(plugin.srm === 'bottleneck' ? ['  已由用户标为瓶颈型，豁免低频闲置建议（P0 安全与版本更新仍照常提示）'] : []),
+    ...(plugin.spike ? [`  工具面环比：${fmtTokens(plugin.spike.current)} / 基线 ${fmtTokens(plugin.spike.baseline)}（${plugin.spike.change >= 0 ? '+' : ''}${plugin.spike.change}%）${plugin.spike.alarm === true ? ' —— 明显上涨，确认是否为预期增长' : ''}`] : []),
     `  安全 ${Math.round(d.security.value)}（band=${d.security.band}${d.security.score !== null && d.security.score !== undefined ? `，扫描分 ${d.security.score}` : ''}${d.security.override !== null && d.security.override !== undefined ? '，人工回填' : ''}${d.security.redLines.length > 0 ? `，红线 ${d.security.redLines.length} 条` : ''}）`,
     ...(d.security.overrideNote ? [`    回填理由：${d.security.overrideNote}`] : []),
     `  效益 ${Math.round(d.benefit.value)}（${benefitDetail}）`,

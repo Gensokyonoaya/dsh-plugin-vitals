@@ -1,6 +1,6 @@
 {
   "name": "dsh-plugin-vitals",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "本地 DSH 插件运营管家：盘点已装插件、复核安全红线、核算每请求 token 成本、统计调用绩效、给出处置建议，并导出月度报告。只出建议，从不自行启停或卸载。",
   "icon": "./icon.svg",
   "keywords": [

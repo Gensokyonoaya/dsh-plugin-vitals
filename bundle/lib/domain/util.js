@@ -5,6 +5,15 @@ export function clamp(value, min = 0, max = 100) {
   return Math.min(max, Math.max(min, value));
 }
 
+/**
+ * 单插件「被追踪的 token」：工具面 + 常驻技能描述。
+ * 历史落盘（signalsOf）与环比当前值必须调同一个函数，
+ * 否则一边记 tokens、一边拿 tokens+staticTokens 比，每天都会误报暴涨。
+ */
+export function trackedTokens(plugin) {
+  return (plugin?.tokens ?? 0) + (plugin?.staticTokens ?? 0);
+}
+
 /** 本机安装时间：operations.jsonl 的成功安装 > 包目录 mtime（都不是 npm 发布时间）。 */
 export function installedAtOf(plugin, ops) {
   const fromOps = ops?.installedAt ?? null;

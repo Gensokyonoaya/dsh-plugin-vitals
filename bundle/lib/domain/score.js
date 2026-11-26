@@ -11,11 +11,12 @@ import { compareVersions, minorBehind } from './versions.js';
 import { verdictsFor, canonicalCodes } from './verdict.js';
 import { securityDimension, capabilityOf } from './security.js';
 import { benefitDimension, costDimension, reliabilityDimension, maintenanceDimension, gradeOf } from './dimensions.js';
-import { countGrades, clientBytes, installedAtOf, installedAtSource, unattributedPrefix } from './util.js';
+import { countGrades, clientBytes, installedAtOf, installedAtSource, unattributedPrefix, trackedTokens } from './util.js';
 import { classifyPlugin } from './classify.js';
 import { healthOf, groupForms } from './health.js';
 import { totalsOf, admissionOf } from './admission.js';
 import { lensFor, rankWithinForm } from './lenses.js';
+import { readHistory, baselineTokens } from './history.js';
 
 export { benefitDimension, costDimension, reliabilityDimension, maintenanceDimension, gradeOf };
 export { securityDimension, capabilityOf, gateOf } from './security.js';
@@ -34,6 +35,13 @@ export async function buildState(runtime, bag) {
   const trustByPackage = bag.trust?.byPackage ?? {};
   const marketByPackage = bag.market?.byPackage ?? {};
   const opsByPackage = bag.ops?.byPackage ?? {};
+
+  // 环比基线：只读账本，读不到就当没有历史（不猜、不拿 0 做分母）。
+  const historyDoc = await readHistory(runtime).catch(() => ({ entries: [] }));
+  const tierCfg = config.tiers ?? {};
+  const baselineDays = Number(tierCfg.baselineDays ?? 7);
+  const baselineMin = Number(tierCfg.baselineMinTokens ?? 200);
+  const spikePct = Number(tierCfg.spikePct ?? 50);
 
   const rows = [];
   const shipped = [];
@@ -122,6 +130,7 @@ export async function buildState(runtime, bag) {
       staticTokens,
       clientBytes: clientBytesOfPlugin,
       calls: dims.benefit.calls ?? 0,
+      tokens: dims.cost.tokens ?? 0,
       totalCalls,
       config,
     });
@@ -172,6 +181,7 @@ export async function buildState(runtime, bag) {
       lensScore: lens.value,
       lensDetail: lens.detail,
       score: Math.round(score * 10) / 10,
+      ...spikeFacts(plugin.name, trackedTokens({ tokens: dims.cost.tokens, staticTokens }), historyDoc, { days: baselineDays, minBaseline: baselineMin, spikePct }),
       grade,
       gradeGate,
       verdicts: [],
@@ -225,12 +235,35 @@ export async function buildState(runtime, bag) {
   state.totals.byForm = Object.fromEntries(Object.entries(state.forms).map(([form, group]) => [form, group.count]));
 
   state.admission = admissionOf(state, config, decidedNames);
+  state.totals.bySrm = countBy(state.plugins, 'srm');
 
   // 自身预算：插件自己也要被看见（self 单列，但成本不隐藏）。
   state.selfBudget = { toolTokens: Math.round(selfRow?.tokens ?? 0), clientBytes: clientBytes() };
   return state;
 }
 
+
+/**
+ * 单插件 token 环比：当前值（trackedTokens）对过去 N 天 daily 基线的涨幅。
+ * 基线太小（冷启动、几乎没工具面）时返回 null —— 40→55 这种抖动不算暴涨。
+ */
+function spikeFacts(name, current, doc, { days, minBaseline, spikePct }) {
+  const baseline = baselineTokens(doc, name, { days });
+  if (baseline === null || baseline < minBaseline || baseline <= 0) return { spike: null };
+  const change = ((current - baseline) / baseline) * 100;
+  if (change < spikePct) return { spike: { current, baseline, change: Math.round(change) } };
+  return { spike: { current, baseline, change: Math.round(change), alarm: true } };
+}
+
+function countBy(rows, key) {
+  const out = {};
+  for (const row of rows) {
+    const value = row?.[key];
+    if (typeof value !== 'string' || value === '') continue;
+    out[value] = (out[value] ?? 0) + 1;
+  }
+  return out;
+}
 
 async function configForScore(runtime) {
   if (typeof runtime.configOf === 'function') return runtime.configOf();

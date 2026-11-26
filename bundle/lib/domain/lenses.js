@@ -91,13 +91,15 @@ export function lensFor({ form, dims, tokens = 0, calls = 0, clientBytes = 0, st
     ]);
     detail = { benefit, security, maintenance, staticCost };
   } else if (form === 'gateway') {
+    // 网关自己也可能很重：如果不看成本，多工具网关就成了「逃避成本审计的后门」。
+    const subServiceCost = amortizedCostScore(tokens, calls);
     value = weighted([
       [security, 0.3],
       [reliability, 0.3],
-      [benefit, 0.2],
+      [subServiceCost, 0.2],
       [maintenance, 0.2],
     ]);
-    detail = { security, reliability, benefit, maintenance };
+    detail = { security, reliability, subServiceCost, maintenance };
   } else {
     const amortized = amortizedCostScore(tokens, calls);
     value = weighted([

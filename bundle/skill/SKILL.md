@@ -21,13 +21,18 @@ description: 本地 DSH 插件运营：每月体检一次，按评分与建议�
      `security.overrides`（键=插件名，值=人工判定分），下个月就不会再顶红。
 
 3. **看贵而不用**：`{"action":"cost"}` 对齐 `{"action":"usage"}`。
-   `DISABLE_CANDIDATE` / `REPLACE_CANDIDATE` 的插件，先在 `usage` 里确认窗口内确实 0 调用，
+   `DISABLE_CANDIDATE`（D 级 + 长期 0 调用）的插件，先在 `usage` 里确认窗口内确实 0 调用，
    再向用户提「停用」或「换替代品」两类选项（各自说清代价）。
+   高频但单次很贵的用 `IDLE_EXPENSIVE` 的另一侧看：它只在「装了两周以上、几乎没调用、却占着大工具面」时出现。
 
-4. **看维护**：`{"action":"market"}`。`UPDATE_AVAILABLE` 只提示，不代更新；
-   若某插件上次更新失败过（`UPDATE_FAILED`），先查 `operations.jsonl` 的退出码再建议重试。
+4. **看维护**：`{"action":"market"}`。`UPDATE_ISSUE` 只提示，不代更新；
+   `operations.jsonl` 里安装失败过的先查退出码再建议重试。
 
-5. **留档**：`{"action":"report"}` 写月报，然后把结论摘要发给用户：
+5. **看供应组合**：`{"action":"status"}` 里的 SRM 分布。`bottleneck`（低频刚需）只能由用户在
+   `config.json` 的 `tiers.byPlugin.<包名>.srm` 人工标注，工具永远不会自动推断 ——
+   自动推断 bottleneck 等于给僵尸插件发免死金牌。标注后它才会豁免闲置类建议。
+
+6. **留档**：`{"action":"report"}` 写月报，然后把结论摘要发给用户：
    - 本期建议了几件事、用户批了哪些；
    - 改动之后工具面 token 的变化（下次 scan 对比）。
 

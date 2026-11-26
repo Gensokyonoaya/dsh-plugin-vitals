@@ -381,13 +381,17 @@
     "latestTokens": 24000
   },
   "scoring": {
-    "formulaVersion": "0.4",
-    "frozenSince": "0.4.0",
+    "formulaVersion": "0.5.1",
+    "frozenSince": "0.5.0",
     "frozenUntil": null
   },
   "tiers": {
     "byPlugin": {},
-    "strategicSpikePct": 25
+    "strategicSpikePct": 25,
+    "leverMinTokens": 1500,
+    "baselineDays": 7,
+    "baselineMinTokens": 200,
+    "spikePct": 50
   },
   "lenses": {
     "minPeers": 5

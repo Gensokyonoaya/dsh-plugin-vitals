@@ -151,11 +151,15 @@ export function verdictsFor(plugin, ctx) {
 
   const idleMaxCalls = cfg.idleMaxCalls ?? 3;
   const idleMinTokens = cfg.idleMinTokens ?? 1500;
-  if (installedAge >= idleGraceDays && (plugin.calls ?? 0) <= idleMaxCalls && (plugin.tokens ?? 0) > idleMinTokens) {
+  // bottleneck = 人工标注的「低频但刚需」：只有用户能判断，所以只有 override 才产生行为。
+  // 它豁免 IDLE_EXPENSIVE / DISABLE_CANDIDATE（这两条判定只看「没在用」），
+  // 但绝不豁免 P0_SECURITY 与 UPDATE_ISSUE —— 安全与版本问题与是否刚需无关。
+  const bottleneck = plugin.srm === 'bottleneck';
+  if (!bottleneck && installedAge >= idleGraceDays && (plugin.calls ?? 0) <= idleMaxCalls && (plugin.tokens ?? 0) > idleMinTokens) {
     codes.add('IDLE_EXPENSIVE');
   }
 
-  if (plugin.grade === 'D' && installedAge >= disableGraceDays && (plugin.calls ?? 0) === 0) {
+  if (!bottleneck && plugin.grade === 'D' && installedAge >= disableGraceDays && (plugin.calls ?? 0) === 0) {
     codes.add('DISABLE_CANDIDATE');
   }
 

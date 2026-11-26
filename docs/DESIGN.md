@@ -146,7 +146,7 @@ calls ≥ 500         : cost = max(cost, 50)            # 高频基础设施下�
 
 - `daily`：每次 scan/status 重新采集时写；`period`：`report` 结账时写，冷却期内（`history.cooldownDays = 7`）覆盖同一期。
 - 连续性只看 `period`；`report` 即「一期」，不再用「月度/季度」两套词。
-- `formulaVersion = '0.4'`、`frozenSince = '0.4.0'`：季度复盘前不改权重/阈值/分档；改则升版本号（major.minor）。
+- `formulaVersion = '0.5.1'`、`frozenSince = '0.5.0'`：0.5.1 只收紧判定与补充环比，不改权重与分档公式；冻结期内不改权重/阈值/分档，改则升 minor。
 - `cadence`：`status`/面板显示「距上次结账 X 天（冷却 7 天）」，没有 period 时显示「尚未结账」。
 
 ### 双轴：形态（横）与供应组合（纵）
@@ -156,18 +156,46 @@ calls ≥ 500         : cost = max(cost, 50)            # 高频基础设施下�
 **横轴五形态**（判定顺序固定，顺序本身是规则）：
 
 1. `guardrail`：名称/描述/能力命中 safety、guard、policy、sandbox、firewall、veto、shield —— 看「在不在岗」，零调用不扣分，被停用等于缺失。
-2. `ui`：**不注册任何工具**、靠客户端交付（`clientBytes > 0` 或声明 `dsh.client`）—— 成本看客户端字节，不看模型 token。
-3. `knowledge`：名称/描述/能力命中 memory、knowledge、recall、mnemon 等，或不注册工具但有常驻技能描述 —— 成本看静态注入 token。
-4. `gateway`：工具前缀多于一个（`univer_*` + `office_*`）或名称命中 mcp、gateway、connector —— 看可靠性、安全与是否真在转发。
+2. `knowledge`：名称/描述/能力命中 memory、knowledge、recall、mnemon 等，或不注册工具但有常驻技能描述 —— 成本看静态注入 token。**排在 ui 之前**：带面板的记忆/技能插件同样要接受常驻 token 审计。
+3. `gateway`：只认硬证据 —— 工具名以 `mcp__` 开头、能力里精确含 `mcp`/`gateway`、或 ≥2 个显式命名空间（`srv__tool` / `srv:tool`）。单下划线前缀（`git_status`）是业务动词，不算网关；普通业务词（office、manager）也不算。
+4. `ui`：**不注册任何工具**、靠客户端交付（`clientBytes > 0` 或声明 `dsh.client`）—— 成本看客户端字节，不看模型 token。
 5. `execution`：兜底 —— 看效益与**单次调用摊销**（`tokens / max(calls,1)`），不用总 token 或活跃天数。
 
 用户可在 `config.tiers.byPlugin` 覆写形态与供应组合，覆写后 `formSource = 'override'`，报告与 `explain` 里会区分。
 
-**透镜分 `lensScore`（0–100 绝对分）**：按形态加权的绝对分，不使用同组分位反推。同形态内另给 `peerRank`（恒有）与 `peerPercentile`（该形态 `≥ lenses.minPeers`，默认 5，才计算，否则 `null`）。旧 `score` / `grade` 保留原公式，用于历史可比；新面板与月报以 `lensScore` 为主。
+**透镜分 `lensScore`（0–100 绝对分）**：按形态加权的绝对分，不使用同组分位反推。网关也要看成本（`0.3 安全 + 0.3 可靠 + 0.2 子服务成本 + 0.2 维护`）——否则多工具网关会变成躲开成本审计的后门。同形态内另给 `peerRank`（恒有）与 `peerPercentile`（该形态 `≥ lenses.minPeers`，默认 5，才计算，否则 `null`）。旧 `score` / `grade` 保留原公式，用于历史可比；新面板与月报以 `lensScore` 为主。
 
-**纵轴 SRM**：`strategic`（在 essential 名单，或调用占比 ≥ `tiers.strategicSpikePct` 且 ≥ 50 次）、`leverage`（护栏/知识/网关的默认层）、`bottleneck`、`routine`（界面/执行的默认层）。它只做分组与解读，不直接改分。
+**纵轴 SRM**（工具只推断能由遥测证明的三档）：
+
+- `strategic`：在 essential 名单，或调用占比 ≥ `tiers.strategicSpikePct`（25%）且 ≥ 50 次；
+- `leverage`：占用 ≥ `tiers.leverMinTokens`（1500）token 但调用 < 50 次 —— 「贵，且没在跑」；
+- `routine`：其余默认（界面/执行）；
+- `bottleneck`：**只认人工标注**（`config.tiers.byPlugin.<包名>.srm`）。低频刚需只有业务方知道，自动推断等于给僵尸插件发免死金牌。标注后豁免 `IDLE_EXPENSIVE` 与 `DISABLE_CANDIDATE`，但绝不豁免 `P0_SECURITY` 与 `UPDATE_ISSUE`。
+
+**token 环比（`row.spike`）**：当前值取 `trackedTokens(plugin) = tokens + staticTokens`，基线取过去 `tiers.baselineDays`（7）天 daily 里同函数写入的均值；基线 < `tiers.baselineMinTokens`（200）或没有历史时 `spike = null`（不拿 0 做分母、不让 40→55 这种抖动报警）；涨幅 ≥ `tiers.spikePct`（50%）标 `alarm`，`explain` 里会提示「明显上涨，确认是否为预期增长」。
 
 **健康态**：由建议码与开关推出 `blocked / action / watch / healthy` —— 分数回答「好不好」，健康态回答「要不要动手」。
+
+## 5. 关键参数（由 defaults.json 生成）
+
+<!-- params:begin -->
+| 参数 | 取值 |
+| --- | --- |
+| 评分权重 | security 25 / benefit 30 / cost 25 / reliability 10 / maintenance 10 |
+| 等级阈值 | A≥80 / B≥65 / C≥50 / D≥0 |
+| 安全分档 | green 100 / yellow 65 / red 30 / 未测 55 / 未核实红线 −20 |
+| 效益分档 | 未测 60，essential 下限 70，窗口 30 天 |
+| 成本曲线 | 软上限 2000 / 硬上限 6000 / 软段扣 20 分；4.45 B/token；高频下限 500 次→50 分 |
+| 可靠性 | 错误率线性，安装失败每次 −15，下限 40 |
+| 维护分档 | ≤30天 100 / ≤90天 85 / ≤180天 70 / ≤365天 50 / ≤null天 30；无源 60；落后 ≥2 minor −10 |
+| 宽限期 | 新装 30 天；闲置 14 天（≤3 次且 >1500 token）；停用候选 30 天 |
+| 形态/组合阈值 | strategic 占比 25%；leverage ≥1500 token；环比基线 7 天 / 下限 200 token / 报警 50%；同组百分位 ≥5 |
+| 软预算 | 24000 token/请求 |
+| 治理时钟 | 冷却 7 天；daily 保留 120 条；period 保留 200 条 |
+| 缓存 | trust 30 天 / market 24 小时 / usage 6 小时 |
+| 会话扫描上限 | 64MB / 400 文件 |
+| trust 超时 | 全量 600s；单包 180s；并发 2 |
+<!-- params:end -->
 
 ## 5. 隐私与数据边界
 

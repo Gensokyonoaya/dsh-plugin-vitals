@@ -74,6 +74,7 @@ export function panelView(state, history, scan, staleNames, todoRows = []) {
       formSource: plugin.formSource ?? 'inferred',
       srm: plugin.srm ?? 'routine',
       lensScore: plugin.lensScore ?? null,
+      spike: plugin.spike ?? null,
       lensDetail: plugin.lensDetail ?? null,
       peerRank: plugin.peerRank ?? null,
       peerCount: plugin.peerCount ?? null,

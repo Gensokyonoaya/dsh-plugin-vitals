@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## 0.5.1（2026-11-26）
+
+- **分类收紧**：gateway 只认硬证据（`mcp__` 工具名、能力精确含 `mcp`/`gateway`、≥2 个显式命名空间 `__`/`:`）；单下划线前缀不再算网关。`knowledge` 移到 `ui` 之前（带面板的记忆/技能插件也要接受常驻 token 审计）。
+- **网关透镜补成本项**：`0.3 安全 + 0.3 可靠 + 0.2 子服务成本 + 0.2 维护`，多工具网关不能靠「形态」躲开成本审计。
+- **SRM 真落地**：`leverage` 由遥测可证（占用 ≥1500 token 且调用 <50）；`bottleneck` **只认人工标注**，标注后豁免 `IDLE_EXPENSIVE`/`DISABLE_CANDIDATE`，绝不豁免 `P0_SECURITY`/`UPDATE_ISSUE`；`state.totals.bySrm` 与 `status`/面板可见。
+- **token 环比**：`trackedTokens = 工具面 + 常驻` 统一函数，`signalsOf` 落盘、当前值、基线三处同源；基线 <200 或缺失时 `spike=null`；涨幅 ≥50% 标 `alarm` 并在 `explain` 提示。
+- **参数表闸门**：新增 `build/params.mjs`，`docs/DESIGN.md` 的关键参数表由 `defaults.json` 生成，selfcheck 比对，文档与代码不一致直接红。
+- **文档真源修正**：DESIGN 五形态顺序/证据、OPS 用「迭代护栏」取代「停码期」、SKILL 清理已退休的建议码；`archive/.../review-6/ERRATA.md` 更正复盘报告里的 5 处误读。
+- 测试 135 例（新增 token 环比、bottleneck 豁免、网关成本、panelView 透传、history tokens 落盘）。
+
+- 发布工具：`build/snapshot-publish.mjs` 幂等（无变更可重跑、tag 已存在跳过）；`build/leak-scan.mjs` 对 CHANGELOG 的迁移历史放行 old-package/old-route。
+
+
+- explain：自身数据不显示「同形态第 undefined/undefined」，自身行不参与排名。
+
+
+- 评分元数据：`formulaVersion` 0.4 → 0.5、`frozenSince` 0.5.0（双轴与形态透镜随版本走）；DESIGN §4 同步。
+
+
 ## 0.5.0 · P2 双轴分类与形态透镜
 
 - 横轴五形态自动推断（guardrail → ui → knowledge → gateway → execution），用户可用 `config.tiers.byPlugin` 覆写；纵轴 SRM 分层按 essential、调用占比与形态默认给出。

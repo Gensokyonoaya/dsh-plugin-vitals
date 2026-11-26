@@ -13,6 +13,7 @@
 const DAILY_LIMIT = 120;
 // DECIDED 不算「未处置」：用户已经拍板了，月报只是继续列出来直到插件被卸载。
 import { PERSISTENT } from './signals.js';
+import { trackedTokens } from './util.js';
 const HISTORY_VERSION = 4;
 
 function localDate(input = Date.now()) {
@@ -71,7 +72,7 @@ function normalize(doc, today, formulaVersion, config) {
 
 export async function readHistory(runtime, options = {}) {
   const doc = await runtime.io.readJson(runtime.paths.history, null);
-  const formulaVersion = options.formulaVersion ?? runtime.config?.scoring?.formulaVersion ?? '0.4';
+  const formulaVersion = options.formulaVersion ?? runtime.config?.scoring?.formulaVersion ?? '0.5.1';
   return normalize(doc, options.today ?? localDate(), formulaVersion, runtime.config);
 }
 
@@ -83,6 +84,8 @@ function signalsOf(state) {
       calls: plugin.calls,
       codes: plugin.verdicts ?? [],
       score: plugin.score,
+      // 环比基线必须能落盘：只存 grade/calls 的话，「战略插件 token 暴涨」永远算不出来。
+      tokens: trackedTokens(plugin),
     };
   }
   return signals;
@@ -106,7 +109,7 @@ function persistable(state) {
  * 不能只看 entries.at(-1) —— 当天可能已经插入过一条 period，末条就不再是 daily。
  */
 export async function appendDaily(runtime, state, options = {}) {
-  const formulaVersion = options.formulaVersion ?? runtime.config?.scoring?.formulaVersion ?? '0.4';
+  const formulaVersion = options.formulaVersion ?? runtime.config?.scoring?.formulaVersion ?? '0.5.1';
   const weights = runtime.config?.weights ?? null;
   const doc = await readHistory(runtime, { formulaVersion, today: options.today });
   const at = state.generatedAt ?? new Date().toISOString();
@@ -136,7 +139,7 @@ export async function appendDaily(runtime, state, options = {}) {
  * 这样「今天点了一次月报、明天又点一次」不会产生两条期，也不会把「连续两期」稀释掉。
  */
 export async function closePeriod(runtime, state, options = {}) {
-  const formulaVersion = options.formulaVersion ?? runtime.config?.scoring?.formulaVersion ?? '0.4';
+  const formulaVersion = options.formulaVersion ?? runtime.config?.scoring?.formulaVersion ?? '0.5.1';
   const weights = runtime.config?.weights ?? null;
   const cooldownDays = Math.max(1, runtime.config?.history?.cooldownDays ?? 7);
   const at = options.at ?? new Date().toISOString();
@@ -172,7 +175,30 @@ export async function closePeriod(runtime, state, options = {}) {
 /** 兼容旧调用名（0.3.0 的 appendHistory 语义 = 写一条 daily）。 */
 export const appendHistory = appendDaily;
 
-// 跨期判定在 signals.js（只读账本）；这里保留再导出，避免调用方改动。
+/**
+ * 单插件 token 基线：过去 `days` 天 daily 里 `signals[name].tokens` 的均值。
+ * 没有历史（刚启用/旧账本没这个字段）就返回 null —— 宁可不出环比，也不拿 0 做分母。
+ */
+export function baselineTokens(doc, name, options = {}) {
+  const days = Math.max(1, options.days ?? 7);
+  const now = options.now instanceof Date ? options.now : new Date(options.now ?? Date.now());
+  const today = localDate(now);
+  const sinceMs = now.getTime() - days * 86400000;
+  const samples = [];
+  for (const entry of doc?.entries ?? []) {
+    if (entry.kind !== 'daily') continue;
+    const period = entry.period ?? localDate(entry.at);
+    if (period >= today) continue; // 今天只算「当前值」，不进基线
+    const at = Date.parse(`${period}T00:00:00`);
+    if (!Number.isFinite(at) || at < sinceMs) continue;
+    const value = entry.signals?.[name]?.tokens;
+    if (typeof value === 'number' && Number.isFinite(value)) samples.push(value);
+  }
+  if (samples.length === 0) return null;
+  return Math.round(samples.reduce((sum, value) => sum + value, 0) / samples.length);
+}
+
+/** 跨期判定在 signals.js（只读账本）；这里保留再导出，避免调用方改动。 */
 export { PERSISTENT, staleWatchlist, todoSection } from './signals.js';
 
 export { localDate, HISTORY_VERSION };

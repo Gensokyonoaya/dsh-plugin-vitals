@@ -89,11 +89,14 @@ plugin_ops action=status    # 看 admission.blockReasons：p0-unverified / over-
 6. `node build/release.mjs`（`npm.cmd pack` + Release 附件）→ 等 CI 绿
 7. 文档提交后再 `node build/publish.mjs --no-tag`（避免移动已发布的 tag）
 
-## 7. 停码期（2026-11-24 起两周）
+## 7. 迭代护栏（取代「停码期」）
 
-- 不写功能、不做外部审查、不重做 UI；**只允许往 `friction.md` 追加一行**。
-- 至少经历两个 7 天结账周期（两次 `report`）再动代码。
-- 两周后以 `friction.md` 为唯一输入开 0.5.0：受控写入（只写自己的 config 账本）、SRM 四象限报表、AX 唤醒。
+- 外部审查第五轮撤回了「一切冻结两周」：真实缺口在**没有护栏的连续改版**，不是改版本身。
+- 现在改用三条机械护栏，而不是靠自觉：
+  1. **一次一个假设**：每个版本只推进一个可验证的假设（如「按包增量 trust」），其余只做修补。
+  2. **每日 friction 记账**：`friction.md` 只追加不改写，任何「用着别扭」当场写一行，不靠回忆。
+  3. **里程碑后第二读者**：每个 minor 之后新开一个会话做只读审计（不看代码作者的解释），发现的问题进下一版。
+- 两次 `report` 之间不搬架构；`formulaVersion` 在冻结期内只升不改（改权重必须升 minor 并写明理由）。
 
 ## 8. 历次专家裁定（索引）
 
