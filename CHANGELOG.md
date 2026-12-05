@@ -6,6 +6,8 @@
 
 ## 0.5.5（2026-12-05）
 
+> 发布：<https://github.com/Gensokyonoaya/dsh-plugin-vitals/releases/tag/v0.5.5>（未发 npm）
+
 - 退役跨物种总分：删 `score/grade/gradeGate` 与 `weights`，排序、建议、月报、面板统一改用 `lensScore` + 健康态四档。
 - 建议码判据改透镜：`DISABLE_CANDIDATE` = 透镜 <50 且 0 调用；`WATCH` = 透镜 <65；删 `cost.callsFloor`（成本按 2000/6000 分段曲线）。
 - 新增 `plugin_ops({action:'record'})`：写三类私有账本（`decision` / `security_override` / `classify`），只动自己的 `config.json`，无备份、无二次确认、无哈希——刻意保持简单。
