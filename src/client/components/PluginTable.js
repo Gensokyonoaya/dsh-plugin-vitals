@@ -6,7 +6,7 @@ import { VERDICT_CODES } from '../locale.js';
 const h = React.createElement;
 const c = (name) => `${PREFIX}-${name}`;
 const SORTS = [
-  { id: 'grade', key: 'sort.grade' },
+  { id: 'lens', key: 'sort.lens' },
   { id: 'cost', key: 'sort.cost' },
   { id: 'calls', key: 'sort.calls' },
 ];
@@ -24,14 +24,13 @@ const VIEWS = [
 const CAP_KEYS = { high: 'cap.high', medium: 'cap.medium', low: 'cap.low', unknown: 'cap.unknown' };
 
 function attention(plugin) {
-  return (plugin.verdicts ?? []).length > 0 || plugin.grade === 'C' || plugin.grade === 'D' || plugin.gradeGate === 'security';
+  return (plugin.health ?? 'healthy') !== 'healthy';
 }
 
 function sorted(plugins, sort) {
   const list = [...plugins];
   if (sort === 'cost') list.sort((a, b) => (b.tokens ?? 0) - (a.tokens ?? 0));
   else if (sort === 'calls') list.sort((a, b) => (b.calls ?? 0) - (a.calls ?? 0));
-  else if (sort === 'grade') list.sort((a, b) => (a.score ?? 101) - (b.score ?? 101));
   else list.sort((a, b) => (a.lensScore ?? 101) - (b.lensScore ?? 101));
   return list;
 }
@@ -45,7 +44,7 @@ function DimRow({ label, value, children }) {
   ]);
 }
 
-function Drawer({ plugin, t }) {
+function Drawer({ plugin, t, span }) {
   const dims = plugin.dims ?? {};
   const benefit = plugin.benefitDetail;
   const facts = [
@@ -64,12 +63,11 @@ function Drawer({ plugin, t }) {
     `${t('drawer.installedAt')}：${stamp(plugin.installedAt)}${plugin.installedAtSource ? `（${plugin.installedAtSource}）` : ''}`,
     `${t('drawer.static')}：${fmtTokens(plugin.staticTokens ?? 0)} token`,
     plugin.updateAvailable ? `${t('drawer.update')}：${plugin.version} → ${plugin.latest}` : null,
-    plugin.gradeGate === 'security' ? t('gate.security') : null,
     (plugin.verdicts ?? []).length > 0
       ? `${t('advice.title')}：${(plugin.verdicts ?? []).map((code) => (VERDICT_CODES.includes(code) ? t(`advice.${code}`) : code)).join('、')}`
       : null,
   ].filter(Boolean);
-  return h('tr', null, h('td', { colSpan: 7, className: c('drawer') }, [
+  return h('tr', null, h('td', { colSpan: span ?? 5, className: c('drawer') }, [
     h('div', { key: 'd', className: c('title') }, t('drawer.dims')),
     ...DIMS.map((dim) => h(DimRow, { key: dim, label: t(`dim.${dim}`), value: dims[dim] })),
     benefit
@@ -91,13 +89,15 @@ function statusPills(plugin, t) {
       className: `${c('pill')}${level === 'high' ? ` ${c('pill-warn')}` : ''}`,
     }, t(key)));
   }
-  if (plugin.gradeGate === 'security') pills.push(h('span', { key: 'g', className: `${c('pill')} ${c('pill-danger')}` }, t('col.gate')));
-  return pills.length === 0 ? h('span', { className: c('dim') }, '—') : pills;
+  if (plugin.health === 'blocked') pills.push(h('span', { key: 'bk', className: `${c('pill')} ${c('pill-danger')}` }, t('health.blocked')));
+  if (plugin.health === 'action') pills.push(h('span', { key: 'ac', className: `${c('pill')} ${c('pill-warn')}` }, t('health.action')));
+  if (pills.length === 0) pills.push(h('span', { key: 'none', className: c('dim') }, '—'));
+  return pills;
 }
 
 export function PluginTable({ plugins, t }) {
   const list = plugins ?? [];
-  const [sort, setSort] = React.useState('grade');
+  const [sort, setSort] = React.useState('lens');
   const [filter, setFilter] = React.useState('all');
   const [open, setOpen] = React.useState(null);
   const [view, setView] = React.useState('form');
@@ -114,7 +114,10 @@ export function PluginTable({ plugins, t }) {
       h('div', { key: 'e', className: c('dim') }, t('table.empty')),
     ]);
   }
-  const head = ['col.grade', 'col.form', 'col.lens', 'col.plugin', 'col.tokens', 'col.calls', 'col.status'];
+  // 列随视图变化：按形态浏览时组头已经写了形态，行内不再重复一列（否则表头与单元格错位）。
+  const head = view === 'form'
+    ? ['col.health', 'col.lens', 'col.plugin', 'col.cost']
+    : ['col.health', 'col.form', 'col.lens', 'col.plugin', 'col.cost'];
   const body = [];
   const groups = view === 'form'
     ? FORMS.map((form) => ({ form, items: visible.filter((plugin) => (plugin.form ?? 'execution') === form) }))
@@ -140,7 +143,10 @@ export function PluginTable({ plugins, t }) {
         }
       },
     }, [
-      h('td', { key: 'g', className: c('td') }, h('span', { className: badge(plugin.grade) }, plugin.grade)),
+      h('td', { key: 'g', className: c('td') }, h('span', { className: c('row') }, [
+        h('span', { key: 'hb', className: badge(plugin.health) }, t(`health.${plugin.health ?? 'healthy'}`)),
+        ...statusPills(plugin, t),
+      ])),
       view === 'action' ? h('td', { key: 'f', className: c('td') }, t(`form.${plugin.form ?? 'execution'}`)) : null,
       h('td', { key: 'l', className: `${c('td')} ${c('num')}` }, [
         h('span', { key: 'v' }, plugin.lensScore === null ? '—' : String(Math.round(plugin.lensScore ?? 0))),
@@ -152,17 +158,13 @@ export function PluginTable({ plugins, t }) {
         h('span', { key: 'c', className: c('caret'), 'aria-hidden': 'true' }, open === plugin.name ? '▾' : '▸'),
         plugin.name,
       ]),
+      // 工具面与调用合成一格「4.3K / 26」：面板横向空间有限，两列数字挨着更易读。
       h('td', {
         key: 't',
         className: `${c('td')} ${c('num')}${(plugin.tokens ?? 0) === 0 ? ` ${c('zero')}` : ''}`,
-      }, fmtTokens(plugin.tokens)),
-      h('td', {
-        key: 'c',
-        className: `${c('td')} ${c('num')}${(plugin.calls ?? 0) === 0 ? ` ${c('zero')}` : ''}`,
-      }, String(plugin.calls ?? 0)),
-      h('td', { key: 'e', className: c('td') }, h('div', { className: c('row') }, statusPills(plugin, t))),
+      }, `${fmtTokens(plugin.tokens)} / ${plugin.calls ?? 0}`),
     ]));
-    if (open === plugin.name) body.push(h(Drawer, { key: plugin.name + ':drawer', plugin, t }));
+    if (open === plugin.name) body.push(h(Drawer, { key: plugin.name + ':drawer', plugin, t, span: head.length }));
     }
   }
   return h('div', { className: c('card') }, [

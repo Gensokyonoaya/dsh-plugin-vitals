@@ -8,20 +8,11 @@ const c = (name) => `${PREFIX}-${name}`;
 export function FooterBar({ data, t }) {
   const [expanded, setExpanded] = React.useState(false);
   const warnings = data.warnings ?? [];
-  const weights = data.weights ?? {};
   const self = data.selfBudget ?? {};
   const visible = expanded ? warnings : warnings.slice(0, 3);
   return h('div', { className: `${c('card')} ${c('col')}` }, [
     h('div', { key: 's', className: c('dim') },
       say(t, 'footer.self', { tokens: fmtTokens(self.toolTokens ?? 0), bytes: fmtBytes(self.clientBytes) })),
-    h('div', { key: 'w', className: c('dim') },
-      say(t, 'footer.weights', {
-        security: weights.security ?? '—',
-        benefit: weights.benefit ?? '—',
-        cost: weights.cost ?? '—',
-        reliability: weights.reliability ?? '—',
-        maintenance: weights.maintenance ?? '—',
-      })),
     warnings.length > 0
       ? h('div', { key: 'ws', className: c('dim') }, [
           h('div', { key: 'h' }, `${t('warn.title')}（${warnings.length}）`),

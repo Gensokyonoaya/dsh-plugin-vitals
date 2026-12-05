@@ -63,7 +63,7 @@ test('verdict：bottleneck 豁免闲置与停用候选，但不豁免安全与�
   const config = defaults;
   const base = {
     name: 'x',
-    grade: 'D',
+    lensScore: 40,
     calls: 0,
     tokens: 5000,
     installedAt: '2026-01-01T00:00:00.000Z',

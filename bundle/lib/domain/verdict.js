@@ -33,7 +33,7 @@ export const VERDICT_META = {
     severity: 3,
     zh: '停用候选',
     en: 'Disable candidate',
-    advice: '评分 D 且窗口内零调用：可以停用释放工具面 token；先确认不是按需场景（如月报类插件）。',
+    advice: '透镜分低于 50 且窗口内零调用：可以停用释放工具面 token；先确认不是按需场景（如月报类插件）。',
   },
   DECIDED: {
     severity: 4,
@@ -45,7 +45,7 @@ export const VERDICT_META = {
     severity: 5,
     zh: '观察',
     en: 'Watch',
-    advice: '评分 C：继续观察一个月，或按 usage 明细决定是否收窄用途；连续两期仍是观察且零调用会进月报的「待办清零区」。',
+    advice: '透镜分低于 65：继续观察一个月，或按 usage 明细决定是否收窄用途；连续两期仍是观察且零调用会进月报的「待办清零区」。',
   },
 };
 
@@ -96,7 +96,7 @@ export function groupVerdicts(plugins) {
   return SEVERITY_ORDER.filter((code) => groups.has(code)).map((code) => ({
     code,
     ...VERDICT_META[code],
-    plugins: groups.get(code).sort((a, b) => a.score - b.score),
+    plugins: groups.get(code).sort((a, b) => (a.lensScore ?? 999) - (b.lensScore ?? 999)),
   }));
 }
 
@@ -159,7 +159,8 @@ export function verdictsFor(plugin, ctx) {
     codes.add('IDLE_EXPENSIVE');
   }
 
-  if (!bottleneck && plugin.grade === 'D' && installedAge >= disableGraceDays && (plugin.calls ?? 0) === 0) {
+  const disableMaxLens = cfg.disableMaxLens ?? 50;
+  if (!bottleneck && (plugin.lensScore ?? 999) < disableMaxLens && installedAge >= disableGraceDays && (plugin.calls ?? 0) === 0) {
     codes.add('DISABLE_CANDIDATE');
   }
 
@@ -170,12 +171,11 @@ export function verdictsFor(plugin, ctx) {
     codes.delete('WATCH');
     codes.add('DECIDED');
   }
-  // WATCH = 「能用但低于预期」：C 级常规观察；D 级但还在被调用（没到停用条件）也要看一眼。
+  // WATCH = 「能用但低于预期」：透镜分低于 65 的常规观察；已停用或拍板的由 DECIDED 分支处理。
   // 优先级（不可反转）：P0/IDLE/DISABLE 先占位 → 人工拍板的 DECIDED 覆盖它们 → WATCH 只在 codes 为空时兜底。
   // 也就是说「高耗低频（IDLE_EXPENSIVE）」一定压住「观察（WATCH）」，不会同时出现两个。
-  const watchGrade = cfg.watchGrade ?? 'C';
-  // WATCH 只做「没别的问题、但等级偏低」的兜底；已经有 P0/停用/高耗低频时不再重复挂观察。
-  if ((plugin.grade === watchGrade || plugin.grade === 'D') && codes.size === 0 && !decided.has(plugin.name)) codes.add('WATCH');
+  const watchMaxLens = cfg.watchMaxLens ?? 65;
+  if (plugin.lensScore !== null && plugin.lensScore !== undefined && plugin.lensScore < watchMaxLens && codes.size === 0 && !decided.has(plugin.name)) codes.add('WATCH');
   if (plugin.updateAvailable === true || (ops?.[plugin.name]?.failures ?? 0) > 0) codes.add('UPDATE_ISSUE');
   return [...codes];
 }

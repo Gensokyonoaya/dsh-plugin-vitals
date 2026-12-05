@@ -9,11 +9,12 @@ import { ensureState, configFor, readScanProgress, startBackgroundScan, closePer
 import { readHistory, cadenceOf } from '../domain/history.js';
 import { scanText, statusText, costText, usageText, marketText, verdictText, explainText, reportMarkdown } from '../domain/format.js';
 import { staleWatchlist, todoSection } from '../domain/history.js';
+import { RECORD_KINDS, recordText } from './record.js';
 
-const ACTIONS = ['status', 'scan', 'evaluate', 'cost', 'usage', 'market', 'report', 'explain', 'verdict'];
+const ACTIONS = ['status', 'scan', 'evaluate', 'cost', 'usage', 'market', 'report', 'explain', 'verdict', 'record'];
 
-const DESCRIPTION = `插件运营助手：只读统计与评分，只给建议，不启停/卸载/改配置。
-action=status 概览；scan/evaluate 评分表（默认后台扫描并立刻返回进度，加 wait:true 阻塞等结果；force 重算状态缓存，refresh 重跑 90s 的静态扫描与市场查询）；cost 每请求工具面开销；usage 近 N 天调用；market 版本落后；verdict 分组建议；explain 单个插件成因（需 plugin）；report 写月度 Markdown 到 storages/plugin-vitals/reports（可加 out=绝对路径 另存到工作区项目）。`;
+const DESCRIPTION = `插件运营助手：只读统计与建议，外加一条写私有账本的 record。
+action=status 概览；scan/evaluate 体检表（默认后台扫描并立刻返回进度，加 wait:true 阻塞等结果；force 重算状态缓存，refresh 重跑静态扫描与市场查询）；cost 每请求工具面开销；usage 近 N 天调用；market 版本落后；verdict 分组建议；explain 单个插件成因（需 plugin）；report 写月度 Markdown 到 storages/plugin-vitals/reports（可加 out=相对路径 另存）；record 写决策/人工安全分/形态标注（kind+plugin+value，security_override 需 note）。`;
 
 /** 历史里连续两期「观察/停用」且零调用的插件；读不到历史就跳过。 */
 async function attachStale(runtime, state) {
@@ -53,7 +54,10 @@ export function registerTool(sctx, runtime) {
       action: { type: 'string', enum: ACTIONS, description: '要执行的查询类型' },
       profile: { type: 'string', description: '目标 profile 名（默认当前 profile）' },
       days: { type: 'number', description: '统计窗口天数（默认取配置 30）' },
-      plugin: { type: 'string', description: 'explain 用的插件名' },
+      plugin: { type: 'string', description: 'explain 用的插件名；record 时必填' },
+      kind: { type: 'string', enum: RECORD_KINDS, description: 'record 的类型：决策/人工安全分/形态标注' },
+      value: { type: 'string', description: 'record 的值：decision=disable|keep，security_override=0–100，classify=form:xxx|srm:xxx' },
+      note: { type: 'string', description: 'record 的理由（security_override 必填）' },
       limit: { type: 'number', description: '列表截断条数（默认 20，最大 200）' },
       force: { type: 'boolean', description: '忽略状态缓存重新计算（默认 6 小时内复用 state.json）' },
       refresh: { type: 'boolean', description: '强制重跑内容型采集：trust-check 静态扫描（约 90s）与市场查询（约 8s）' },
@@ -98,6 +102,7 @@ export function registerTool(sctx, runtime) {
       }
 
       const state = await attachStale(runtime, await ensureState(runtime, { force, windowDays }));
+      if (action === 'record') return { action, text: await recordText(runtime, state, args), generatedAt: new Date().toISOString() };
       const limit = topN(args);
       let text;
       switch (action) {

@@ -127,7 +127,7 @@ test('panelView 输出能直接喂面板：关键字段不缺失、渲染不抛�
   assert.match(first.text, /dsh-ops/);
 
   const out = await clickAndRender(panelOf(api), (node) => node.type === 'tr' && node.props?.['aria-expanded'] !== undefined, react);
-  assert.ok(find(out.tree, (node) => node.type === 'td' && node.props?.colSpan === 7).length >= 1, '展开后应有抽屉单元格');
+  assert.ok(find(out.tree, (node) => node.type === 'td' && (node.props?.colSpan ?? 0) >= 4).length >= 1, '展开后应有抽屉单元格');
   assert.match(out.text, /drawer\.installedAt/, '抽屉要显示安装时间');
 });
 

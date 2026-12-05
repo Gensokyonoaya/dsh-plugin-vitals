@@ -43,25 +43,22 @@ function bag(overrides = {}) {
   };
 }
 
-test('callsFloor：高频插件成本分锁 50，低频仍按曲线', () => {
-  const hot = costDimension({ tokens: 5200, toolCount: 26 }, defaults, { calls: 2599 });
-  assert.equal(hot.value, 50);
-  assert.equal(hot.flooredCalls, true);
-
-  const cold = costDimension({ tokens: 1600, toolCount: 9 }, defaults, { calls: 2 });
-  assert.ok(cold.value > 50, '低频不应被下限抬分');
+test('costDimension：按 2000/6000 分段曲线，不再有高频下限', () => {
+  const hot = costDimension({ tokens: 5200, toolCount: 26 }, defaults);
+  assert.equal(hot.value, 16, '5200 token 落到曲线末端附近');
+  const cold = costDimension({ tokens: 1600, toolCount: 9 }, defaults);
+  assert.ok(cold.value > 50, '低频不应被抬分');
 });
 
-test('refused：日志格式异常时拒绝出总分，只留安全维度', async () => {
+test('refused：日志格式异常时拒绝出分，只留安全维度', async () => {
   const state = await buildState(
     runtime(),
     bag({ sessions: { degradation: { sessions: 'unrecognized-format' }, format: { refused: true, types: [], calls: 0, results: 0, files: 3 } } }),
   );
   assert.equal(state.refused.reason, 'log-format');
   assert.equal(state.refused.kind, 'unrecognized-format');
-  assert.equal(state.plugins[0].score, null);
-  assert.equal(state.plugins[0].grade, '—');
-  assert.equal(state.totals.grades['—'], 1);
+  assert.equal(state.plugins[0].lensScore, null);
+  assert.equal(Object.values(state.totals.byHealth ?? {}).reduce((sum, n) => sum + n, 0), 1);
 });
 
 test('admission：超预算与未核实 P0 各自进 blockReasons', async () => {
@@ -94,7 +91,7 @@ test('writeJson：目标不可写时抛 WriteBlocked，不静默丢数据', asyn
   await assert.rejects(() => writeJson(path.join(blocker, 'state.json'), { a: 1 }), (error) => error instanceof WriteBlocked);
 });
 
-test('capabilityOnly：凭据 + 联网的组合红线不算能力面，照常出 P0 与闸门', async () => {
+test('capabilityOnly：凭据 + 联网的组合红线不算能力面，照常出 P0', async () => {
   const state = await buildState(
     runtime(),
     bag({
@@ -113,7 +110,7 @@ test('capabilityOnly：凭据 + 联网的组合红线不算能力面，照常出
   const row = state.plugins.find((plugin) => plugin.name === 'alpha');
   assert.equal(row.dims.security.capabilityOnly, false, '组合能力不能被能力面兜底');
   assert.equal(row.dims.security.gated, true);
-  assert.equal(row.gradeGate, 'security');
+  assert.equal(row.health, 'blocked');
   assert.ok(row.verdicts.includes('P0_SECURITY'));
 });
 
@@ -166,8 +163,8 @@ test('executeHint：已停用的插件不再给「停用」命令，只给卸载
       {
         name: 'beta',
         version: '1.0.0',
-        grade: 'C',
-        score: 60,
+        lensScore: 60,
+        health: 'watch',
         calls: 0,
         tokens: 0,
         verdicts: ['DECIDED'],

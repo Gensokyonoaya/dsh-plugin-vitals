@@ -4,7 +4,7 @@
  * 都是「把已算好的行汇总成几个数」，不含评分逻辑，也不改任何一行 —— 所以可以单独测。
  */
 
-export function totalsOf({ rows, judged, bag, config, countGrades, unattributedPrefix, selfRow, state }) {
+export function totalsOf({ rows, bag, config, unattributedPrefix }) {
   const unattributedEntry = bag.cost?.byOwner?.[config.toolOwnership?.unknownOwner ?? 'unattributed'];
   return {
     plugins: rows.length,
@@ -23,7 +23,6 @@ export function totalsOf({ rows, judged, bag, config, countGrades, unattributedP
     headerTokensRaw: Math.round(bag.cost?.headerTokensRaw ?? bag.cost?.totalTokens ?? 0),
     latestTokens: Math.round(bag.cost?.latestTokens ?? 0),
     latestTools: bag.cost?.latestTools ?? 0,
-    grades: countGrades(judged),
   };
 }
 

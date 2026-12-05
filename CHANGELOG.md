@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## 0.5.3（2026-12-05，未发布）
+
+- **butler 残留清理**：`build/publish.mjs` 默认 `--remote` 由 `butler` 改为 `vitals-publish`（工作区发布 remote 已同步改名），子树临时分支改为 `vitals-baseline`/`vitals-publish`，临时目录前缀与环境变量（`VITALS_GIT`、`VITALS_PROXY`）去旧名；`build/release.mjs` 只探测 `vitals-publish`，不再回退 `butler`；`build/client.mjs` 产物的 IIFE 全局名 `ButlerClient` → `VitalsClient`（已重建，运行时行为不变）；`bundle/docs/DETAIL.md` 截图 alt 改「Plugin Vitals panel」、`bundle/icon.svg` aria-label 改「Plug-in Vitals」。旧私有仓 `dsh-plugin-butler` 已删除，发布链路只留 `vitals-publish`。
+
+## 0.5.5（2026-12-05）
+
+- 退役跨物种总分：删 `score/grade/gradeGate` 与 `weights`，排序、建议、月报、面板统一改用 `lensScore` + 健康态四档。
+- 建议码判据改透镜：`DISABLE_CANDIDATE` = 透镜 <50 且 0 调用；`WATCH` = 透镜 <65；删 `cost.callsFloor`（成本按 2000/6000 分段曲线）。
+- 新增 `plugin_ops({action:'record'})`：写三类私有账本（`decision` / `security_override` / `classify`），只动自己的 `config.json`，无备份、无二次确认、无哈希——刻意保持简单。
+- 面板：列改「健康 / 形态 / 透镜 / 插件 / 工具面+调用」，筛选按健康态，概览第 4 格改健康分布，底栏删权重行；同时压缩留白、修表头列错位与 `statusPills` 崩溃。
+- 月报新增「供应组合（SRM 四象限）」节：计数 + 透镜中位数 + 代表插件。
+- 新增 `test/record.test.mjs`；`node --test` 293 例；`docs/DESIGN.md §4` 重写并补「三类 record」表。
+
 ## 0.5.2（2026-11-26）
 
 - **gateway 归位**：包名含网关词（`(^|[-/])mcp($|[-/])`）也算硬证据。0.5.1 只认工具前缀，导致 `dsh-mcp-connector` 这类真网关因为 mcp 工具被归属到虚拟 owner `mcp:github` 而判成 execution，网关形态一度归零。
@@ -11,6 +24,9 @@
 - **`formulaVersion` 升到 `'0.5.2'`**：gateway 归位会让 `lensScore` 结构性跳变，按冻结约定升 minor。
 - **面板徽标对比度**：等级徽标边框 2px + 主文本色 + 半粗，暗色下不再靠 1px 细线区分。
 - **新增测试**：gateway 名称正/负例、SRM 三条判据、命令双注册、WATCH 覆盖 D、IDLE 与 DISABLE 可并存、空 profile 端到端（`fs.mkdtempSync` 真实空目录）。
+- **发布**：[v0.5.2](https://github.com/Gensokyonoaya/dsh-plugin-vitals/releases/tag/v0.5.2) 快照 `4929e9c1`、tag `v0.5.2`、附件 `dsh-plugin-vitals-0.5.2.tgz`（87.1 KB），CI run `45827244184` success。
+- **发布脚本修正**：`build/release.mjs` 不再固定读 `butler` remote，改按 `vitals` → `butler` 顺序探测并支持 `RELEASE_REPO=owner/repo`；此前误把 v0.5.2 Release 建到旧私有仓 `dsh-plugin-butler`，已删除该 Release 与 tag 引用。
+- **英文品牌收口**：面板标题、`bundle/locale/en.json`、`bundle/README.en.md` 里的 `Plugin Butler` 统一改为 `Plugin Vitals`（中文「插件管家」不变）。另清掉 profile `node_modules/` 里 0.5.0 改名遗留的 `dsh-plugin-butler` 符号链接——它指向已不存在的旧目录，DSH 插件页会把坏链接当已装插件列出来，于是界面仍显示旧包名。
 
 ## 0.5.1（2026-11-26）
 

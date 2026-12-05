@@ -19,8 +19,8 @@ function row(overrides = {}) {
   return {
     name: 'dsh-example',
     version: '1.2.3',
-    grade: 'C',
-    score: 56.47,
+    lensScore: 56.47,
+    health: 'watch',
     enabled: true,
     disabledRows: [],
     verdicts: ['WATCH'],
@@ -63,14 +63,14 @@ function state(overrides = {}) {
       calls: 3050,
       staticTokens: 591,
       userSkillTokens: 894,
-      grades: { A: 1, B: 2, C: 3, D: 0 },
+      byHealth: { blocked: 0, action: 1, watch: 1, healthy: 0 },
       unattributed: { tools: 2, tokens: 120, prefix: 'claudian_' },
     },
     ...overrides,
   };
 }
 
-test('主表只给整数分：一位小数只出现在 explain', () => {
+test('主表只给整数透镜分：一位小数只出现在 explain', () => {
   const text = scanText(state(), 20);
   assert.ok(text.includes(' 56 '), text);
   assert.equal(/ 56\.5 /.test(text), false, '主表不能出现 56.5');
@@ -112,7 +112,7 @@ test('拍板项给可复制命令，且声明插件不执行', () => {
 test('月报：自身预算行 + 分数不含小数', () => {
   const md = reportMarkdown(state());
   assert.ok(md.includes('自身预算'), md);
-  // 0.5.0 起总表多「形态 / 透镜」两列，断言只认关键片段，不锁死列数
-  assert.match(md, /\| C \| [a-z]+ \| [\d—]+ \| 56 \| dsh-example \|/, md);
+  // 0.5.5 起总表列：健康 / 形态 / 透镜 / 插件，断言只认关键片段
+  assert.match(md, /\| 观察 \| [a-z]+ \| 56 \| dsh-example \|/, md);
   assert.equal(/\| 56\.5 \|/.test(md), false);
 });

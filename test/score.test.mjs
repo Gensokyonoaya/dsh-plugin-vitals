@@ -9,7 +9,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRuntime } from '../bundle/lib/app/runtime.js';
 import {
-  gradeOf,
   securityDimension,
   benefitDimension,
   costDimension,
@@ -21,15 +20,6 @@ import { verdictsFor } from '../bundle/lib/domain/verdict.js';
 import { staleWatchlist } from '../bundle/lib/domain/history.js';
 
 const defaults = JSON.parse(fs.readFileSync(new URL('../bundle/defaults.json', import.meta.url), 'utf8'));
-
-test('gradeOf 按 grades 阈值降序匹配', () => {
-  assert.equal(gradeOf(95, defaults), 'A');
-  assert.equal(gradeOf(80, defaults), 'A');
-  assert.equal(gradeOf(79.9, defaults), 'B');
-  assert.equal(gradeOf(65, defaults), 'B');
-  assert.equal(gradeOf(50, defaults), 'C');
-  assert.equal(gradeOf(49.9, defaults), 'D');
-});
 
 test('securityDimension：无数据记未测，不误杀', () => {
   const dim = securityDimension(undefined, defaults);
@@ -108,7 +98,7 @@ test('maintenanceDimension：无数据未测；按发布时长分档', () => {
 test('verdictsFor：未回填的红线报 P0，回填后不再报', () => {
   const plugin = {
     name: 'p',
-    grade: 'B',
+    lensScore: 40,
     calls: 10,
     tokens: 0,
     dims: { security: { band: 'red', score: 0, redLines: ['x'], override: null } },
@@ -126,21 +116,22 @@ test('verdictsFor：停用决策与候选互斥，且不挂观察', () => {
   const config = { ...defaults, decisions: { disableCandidates: ['p'] } };
   const plugin = {
     name: 'p',
-    grade: 'C',
+    lensScore: 40,
     calls: 0,
     tokens: 0,
+    installedAt: new Date(Date.now() - 400 * 86400000).toISOString(),
     dims: { security: { band: 'green', score: 90, redLines: [], override: null } },
   };
   const codes = verdictsFor(plugin, { config, ops: {} });
   assert.deepEqual(codes, ['DECIDED']);
 });
 
-test('verdictsFor：D 级零调用按开销区分停用/替换候选', () => {
+test('verdictsFor：低透镜零调用按开销区分停用/替换候选', () => {
   const base = {
     name: 'p',
-    grade: 'D',
+    lensScore: 40,
     calls: 0,
-    publishedAt: null,
+    installedAt: new Date(Date.now() - 400 * 86400000).toISOString(),
     dims: { security: { band: 'green', score: 90, redLines: [], override: null } },
   };
   assert.deepEqual(verdictsFor({ ...base, tokens: 100 }, { config: defaults, ops: {} }), ['DISABLE_CANDIDATE']);
@@ -202,7 +193,7 @@ test('benefitDimension：去掉了低频保底，1 次误触不再被抬到 B �
   assert.equal(degraded.value, defaults.benefit.unmeasured);
 });
 
-test('buildState：未核实红线把等级压到 C，并标记 gradeGate', async () => {
+test('buildState：未核实红线只影响安全维度与健康态，不再压等级', async () => {
   const runtime = createRuntime(null, { home: path.join(os.tmpdir(), 'butler-test-home'), profile: 'test' });
   const bag = {
     inventory: {
@@ -236,11 +227,13 @@ test('buildState：未核实红线把等级压到 C，并标记 gradeGate', asyn
 
   const state = await buildState(runtime, bag);
   const risky = state.plugins.find((row) => row.name === 'risky');
-  assert.equal(risky.grade, 'C', '评分再高也不能超过 C');
-  assert.equal(risky.gradeGate, 'security');
+  // 0.5.5 起没有跨物种总分：未核实红线只影响安全维度与 P0 建议，不再「压等级」。
+  assert.ok(risky.lensScore < 100);
   assert.ok(risky.verdicts.includes('P0_SECURITY'));
+  assert.equal(risky.health, 'blocked', '有 P0 的行健康态必须是阻断');
   const ok = state.plugins.find((row) => row.name === 'ok');
-  assert.equal(ok.gradeGate, null);
+  assert.ok(ok.lensScore > 0);
+  assert.equal(ok.grade, undefined, '不再产出 grade 字段');
 });
 
 test('buildState：技能描述折算成 staticTokens 计入插件成本，未归属桶单列', async () => {

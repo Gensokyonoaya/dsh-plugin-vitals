@@ -59,13 +59,6 @@ export function longestCommonPrefix(names) {
   return prefix.length >= 3 ? prefix : '';
 }
 
-/** 等级计数（月报/面板用）。 */
-export function countGrades(rows) {
-  const counts = {};
-  for (const row of rows) counts[row.grade] = (counts[row.grade] ?? 0) + 1;
-  return counts;
-}
-
 export function fmtTokens(tokens) {
   if (!Number.isFinite(tokens)) return '—';
   if (tokens >= 1000) return `${(tokens / 1000).toFixed(1)}K`;

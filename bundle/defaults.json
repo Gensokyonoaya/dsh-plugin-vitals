@@ -9,19 +9,6 @@
     "usageMaxAgeMs": 21600000
   },
   "disabledCollectors": [],
-  "weights": {
-    "security": 25,
-    "benefit": 30,
-    "cost": 25,
-    "reliability": 10,
-    "maintenance": 10
-  },
-  "grades": {
-    "A": 80,
-    "B": 65,
-    "C": 50,
-    "D": 0
-  },
   "security": {
     "green": 100,
     "yellow": 65,
@@ -121,11 +108,7 @@
     "skillCharsPerToken": 3.5,
     "softLimit": 2000,
     "hardLimit": 6000,
-    "softPenalty": 20,
-    "callsFloor": {
-      "minCalls": 500,
-      "floor": 50
-    }
+    "softPenalty": 20
   },
   "reliability": {
     "installFailurePenalty": 15
@@ -159,7 +142,8 @@
   },
   "verdicts": {
     "newPluginGraceDays": 30,
-    "watchGrade": "C",
+    "disableMaxLens": 50,
+    "watchMaxLens": 65,
     "idleMaxCalls": 3,
     "idleMinTokens": 1500,
     "idleGraceDays": 14
@@ -381,8 +365,8 @@
     "latestTokens": 24000
   },
   "scoring": {
-    "formulaVersion": "0.5.2",
-    "frozenSince": "0.5.2",
+    "formulaVersion": "0.5.5",
+    "frozenSince": "0.5.5",
     "frozenUntil": null
   },
   "tiers": {

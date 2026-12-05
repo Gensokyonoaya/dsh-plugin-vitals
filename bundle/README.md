@@ -13,15 +13,30 @@ DSH 每发一次请求，都会把**所有已注册工具的 schema** 塞进上�
 
 插件管家把这些事实拼在一起：
 
-| 维度 | 权重 | 数据来源 |
-| --- | --- | --- |
-| 安全 | 25 | `dsh-trust-check` 静态扫描（band + 红线），支持人工回填已核实的误报 |
-| 效益 | 30 | 会话日志里近 30 天的真实工具调用次数 |
-| 成本 | 25 | 会话 `request/header` 里每个工具 schema 的字节数 ÷ 4.45 |
-| 可靠 | 10 | 工具调用失败率 + 安装/更新失败记录 |
-| 维护 | 10 | npm 最近发布时间、落后 minor 数 |
+评分不是跨物种总分：先判**形态**（网关 / 护栏 / 知识 / 界面 / 执行），再按该形态的
+**透镜**打分（0–100），最后落到健康态四档。
 
-分数 → 等级（A≥80 / B≥65 / C≥50 / D<50）→ 建议码（安全红线、停用候选、替换候选、观察、有更新、更新失败）。
+| 维度 | 数据来源 |
+| --- | --- |
+| 安全 | `dsh-trust-check` 静态扫描（band + 红线），支持人工回填已核实的误报 |
+| 效益 | 会话日志里近 30 天的真实工具调用次数与活跃天数 |
+| 成本 | 会话 `request/header` 里每个工具 schema 的字节数 ÷ 4.45（界面类看 `client.js` 体积，知识类看常驻 token） |
+| 可靠 | 工具调用失败率 + 安装/更新失败记录 |
+| 维护 | npm 最近发布时间、落后 minor 数 |
+
+透镜分 → 健康态：**阻断**（P0 安全红线）/ **待行动**（停用候选、闲置高耗、更新失败）/ **观察**（透镜 < 65）
+/ **健康**。同形态内给名次，样本 ≥5 才给百分位；跨形态不做排名。
+
+## 怎么用
+
+- 面板：侧栏「插件管家」（只读四块：概览 / 体检表 / 趋势 / 建议）
+- 命令：`/plugin-vitals`（旧名 `/plugin-ops` 保留到 0.6.0）
+- 工具：`plugin_ops`，`action` 取 `status|scan|evaluate|cost|usage|market|report|explain|verdict|record`；
+  `scan`/`evaluate` 默认**后台扫描**并立即返回进度（冷启动要跑一次安全扫描），要阻塞等结果加 `wait:true`
+- 月报：`plugin_ops action=report` 写 `$DSH_HOME/storages/plugin-vitals/reports/YYYY-MM.md`
+- 写账本：`plugin_ops action=record kind=decision|security_override|classify plugin=<名> value=<值> note=<可选>`，
+  只写插件自己的 `config.json`（决策、人工安全分、形态标注三类）；宿主配置永远只读。
+- 剧本：随包提供 skill `plugin-vitals`，加载后按「每月一次体检」的流程走
 
 ## 怎么用
 
@@ -63,17 +78,18 @@ DSH 每发一次请求，都会把**所有已注册工具的 schema** 塞进上�
 
 ```json
 {
-  "weights": { "security": 20, "benefit": 35, "cost": 25, "reliability": 10, "maintenance": 10 },
-  "security": { "overrides": { "billion-context": 90 } },
-  "benefit": { "windowDays": 60, "normalize": false },
-  "security": { "gate": { "enabled": true, "ceiling": "C" } },
+  "security": { "overrides": { "billion-context": { "score": 90, "note": "误报，已核实" } } },
+  "benefit": { "windowDays": 60 },
+  "verdicts": { "watchMaxLens": 60 },
+  "tiers": { "byPlugin": { "dsh-config-manager": { "srm": "bottleneck" } } },
+  "decisions": { "disableCandidates": ["dsh-univer-office"] },
   "history": { "staleMonths": 2 },
   "disabledCollectors": ["market"]
 }
 ```
 
-`benefit.normalize` 控制「调用次数」是否与「每个工具的调用密度」各占一半；关掉退回纯绝对量。
-`security.gate` 决定「红线未核实」时是否把等级压到上限（默认 C）——压级不是判停用，只是要求人工看一眼。
+`security.overrides` 是人工核实后的分数：静态扫描报红、但你已读代码确认是误报的插件写在这里，
+避免它每个月都被顶成「安全红线」。
 
 `security.overrides` 是人工核实后的分数：静态扫描报红、但你已读代码确认是误报的插件写在这里，
 避免它每个月都被顶成「安全红线」。

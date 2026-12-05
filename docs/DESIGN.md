@@ -80,16 +80,18 @@ client 半边（src/client → esbuild → bundle/client.js）
 
 **在册交集**：只有仍安装且**启用**的插件 + 宿主内置计入当前工具面；停用行与已卸载插件的历史 schema 只留在 `tools[]` 并标 `unregistered`。
 
-## 4. 评分与建议
+## 4. 形态、透镜与建议
 
-权重 `security 25 / benefit 30 / cost 25 / reliability 10 / maintenance 10`；等级 A≥80、B≥65、C≥50、D<50。阈值全部在 `bundle/defaults.json`，可用 `config.json` 深合并覆盖。
+0.5.5 起**不再算跨物种总分**：横向先判形态（网关 / 护栏 / 知识 / 界面 / 执行），再按形态专属**透镜**给出 0–100 的绝对分，最后落健康态四档（阻断 / 待行动 / 观察 / 健康）。
+
+五维（安全 / 效益 / 成本 / 可靠 / 维护）仍是透镜的输入；阈值全部在 `bundle/defaults.json`，可用 `config.json` 深合并覆盖。同形态内给名次，样本 ≥5 才给百分位；跨形态不排名。
 
 ### 安全（25）
 
 优先级：**人工回填 > 扫描器连续分 > band 映射**（green100 / yellow65 / red30；未测 55）。
 
 - 人工回填 `security.overrides[包名]` 支持数字或 `{score, note}`；defaults 里**必须为空**（随包分发，含个人豁免=供应链漏洞，selfcheck 会拦）。
-- 缺陷型红线未核实 → `P0_SECURITY` + 安全闸门（等级上限 `security.gate.ceiling` = C），防止「未测 55 > 红线 30」倒挂。
+- 缺陷型红线未核实 → `P0_SECURITY`，健康态直接落**阻断**（不再有等级上限机制）。
 - **能力面**：红线全部是 `credential|network|literal ip|plaintext|http://|secret` 且不同时出现「凭据 + 联网」→ 视为能力声明，不压 P0，分值不低于 `capabilityOnlyFloor`(70)，单独给 `capability.level`（high/medium/low/unknown）。
 - 同时出现「读凭据」与「联网/明文 http/字面 IP」→ 仍按缺陷处理（防止数据外泄型插件被自动放行）。
 
@@ -146,7 +148,7 @@ calls ≥ 500         : cost = max(cost, 50)            # 高频基础设施下�
 
 - `daily`：每次 scan/status 重新采集时写；`period`：`report` 结账时写，冷却期内（`history.cooldownDays = 7`）覆盖同一期。
 - 连续性只看 `period`；`report` 即「一期」，不再用「月度/季度」两套词。
-- `formulaVersion = '0.5.2'`、`frozenSince = '0.5.2'`：0.5.2 调整了 gateway 证据与 leverage 判据（`lensScore` 会结构性跳变），故升 minor；冻结期内不改权重/阈值/分档，改则升 minor。
+- `formulaVersion = '0.5.5'`、`frozenSince = '0.5.5'`：0.5.5 退役了旧五维总分（`score/grade` 不再存在），排序与建议改用 `lensScore` + 健康态，属结构性变更，故升 minor。
 - `cadence`：`status`/面板显示「距上次结账 X 天（冷却 7 天）」，没有 period 时显示「尚未结账」。
 
 ### 双轴：形态（横）与供应组合（纵）
@@ -176,6 +178,18 @@ calls ≥ 500         : cost = max(cost, 50)            # 高频基础设施下�
 
 **健康态**：由建议码与开关推出 `blocked / action / watch / healthy` —— 分数回答「好不好」，健康态回答「要不要动手」。
 
+### 记录：三类 `record`
+
+`plugin_ops action=record` 是唯一写入口，只写插件自己的 `$DSH_HOME/storages/plugin-vitals/config.json`：
+
+| kind | value | 写入位置 | 说明 |
+| --- | --- | --- | --- |
+| `decision` | `disable` / `keep` | `decisions.disableCandidates` | 只是「已拍板停用」，不会自动卸载 |
+| `security_override` | 0–100 | `security.overrides[名] = {score, note}` | `note` 必填，说明为什么这么判 |
+| `classify` | `form:<五形态>` / `srm:<四组合>` | `tiers.byPlugin[名]` | 人工修正自动推断 |
+
+校验只有三条（kind 白名单、插件存在、value 形态）；没有备份文件、没有二次确认口令、没有哈希校验——这是刻意的取舍：功能简单，易用优先于额外保障。
+
 ## 5. 关键参数
 
 权重、分档、宽限期、预算等数字见 [PARAMS.md](PARAMS.md)（由 `bundle/defaults.json` 生成，CI 校验整篇一致）。
@@ -191,11 +205,11 @@ calls ≥ 500         : cost = max(cost, 50)            # 高频基础设施下�
 
 | 区 | 内容 | 关键交互 |
 | --- | --- | --- |
-| L1 健康卡 | 4 格 KPI（最近工具面/启用插件/30 天调用/等级分布）+ 8px 预算条 | 75–95% 暖黄、>100% 红 |
+| L1 健康卡 | 4 格 KPI（最近工具面/启用插件/30 天调用/健康分布）+ 6px 预算条 | 75–95% 暖黄、>100% 红 |
 | L2 分诊卡 | 待办（含连续 N 期）+ stale 名单 + 6 码分组 | 复制停用/卸载命令、复制追问提示词 |
-| L3 健康表 | 排序（等级/成本/调用）、三态筛选（全部/占工具面/需关注） | 行首 ▸/▾ 展开五维抽屉、`aria-expanded` |
+| L3 健康表 | 排序（透镜/工具面/调用）、筛选（全部/占工具面/需关注） | 行首 ▸/▾ 展开五维抽屉、`aria-expanded` |
 | L4 趋势 | `latestTokens` 折线（单点居中、少点柱状）+ 三口径说明 | `role="img"` + 明细 title |
-| L5 底栏 | 自身预算、权重、结账节奏、告警折叠 | 默认 3 条 |
+| L5 底栏 | 自身预算、结账节奏、告警折叠 | 默认 3 条 |
 
 **按钮边界**：只有 `DECIDED`/`DISABLE_CANDIDATE`/`P0_SECURITY` 给停用+卸载命令；「观察/更新」只给追问提示词——避免误操作。已停用插件的 `disable` 为空，只给卸载。
 

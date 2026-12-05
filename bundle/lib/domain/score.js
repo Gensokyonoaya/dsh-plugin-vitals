@@ -10,15 +10,15 @@
 import { compareVersions, minorBehind } from './versions.js';
 import { verdictsFor, canonicalCodes } from './verdict.js';
 import { securityDimension, capabilityOf } from './security.js';
-import { benefitDimension, costDimension, reliabilityDimension, maintenanceDimension, gradeOf } from './dimensions.js';
-import { countGrades, clientBytes, installedAtOf, installedAtSource, unattributedPrefix, trackedTokens } from './util.js';
+import { benefitDimension, costDimension, reliabilityDimension, maintenanceDimension } from './dimensions.js';
+import { clientBytes, installedAtOf, installedAtSource, unattributedPrefix, trackedTokens } from './util.js';
 import { classifyPlugin } from './classify.js';
 import { healthOf, groupForms } from './health.js';
 import { totalsOf, admissionOf } from './admission.js';
 import { lensFor, rankWithinForm } from './lenses.js';
 import { readHistory, baselineTokens } from './history.js';
 
-export { benefitDimension, costDimension, reliabilityDimension, maintenanceDimension, gradeOf };
+export { benefitDimension, costDimension, reliabilityDimension, maintenanceDimension };
 export { securityDimension, capabilityOf, gateOf } from './security.js';
 
 const SELF_NAME = 'dsh-plugin-vitals';
@@ -27,7 +27,6 @@ const SELF_NAMES = new Set([SELF_NAME, 'dsh-plugin-butler']);
 
 export async function buildState(runtime, bag) {
   const config = await configForScore(runtime);
-  const weights = config.weights ?? {};
   const inventory = bag.inventory?.plugins ?? [];
   const essential = new Set(config.essential ?? config.benefit?.essential ?? []);
   const costByOwner = bag.cost?.byOwner ?? {};
@@ -88,39 +87,9 @@ export async function buildState(runtime, bag) {
         dims.cost = { value: 100, tokens: 0, toolCount: 0, untested: false, disabled: true };
       }
     }
-    // 效益不适用（插件不注册任何工具）时不参与加权，其余维度按比例归一 ——
-    // 否则「没有工具面」会被当成 60 分硬塞进总分，工具型插件的横向对比就被拉平了。
-    const weightOf = (key, fallback) => (dims[key].notApplicable === true ? 0 : (weights[key] ?? fallback));
-    const weightSum =
-      weightOf('security', 25) +
-      weightOf('benefit', 30) +
-      weightOf('cost', 25) +
-      weightOf('reliability', 10) +
-      weightOf('maintenance', 10);
-    const score =
-      weightSum === 0
-        ? 0
-        : (dims.security.value * weightOf('security', 25) +
-            dims.benefit.value * weightOf('benefit', 30) +
-            dims.cost.value * weightOf('cost', 25) +
-            dims.reliability.value * weightOf('reliability', 10) +
-            dims.maintenance.value * weightOf('maintenance', 10)) /
-          weightSum;
     const usage = usageByOwner[plugin.name];
-    // 安全闸门：扫描器报了红线、却没人核实过，等级上限压到 C ——
-    // 「未测 55 分」比「红线 30 分」还高，这个倒挂会让最该看的插件反而排在中间。
-    let grade = gradeOf(score, config);
-    let gradeGate = null;
-    const gate = config.security?.gate ?? {};
-    const gated = dims.security.gated === true || (dims.security.score === null && dims.security.redLines.length > 0 && dims.security.override === null);
-    if (gate.enabled !== false && gated) {
-      gradeGate = 'security';
-      const ceiling = gate.ceiling ?? 'C';
-      const ceilingScore = config.grades?.[ceiling] ?? 50;
-      if (score >= ceilingScore) grade = ceiling;
-    }
     // 形态（横轴）+ 供应组合（纵轴）：先判形态，再用该形态的透镜评。
-    // 旧 score/grade 保留为历史可比口径，lensScore 才是同形态内的比较依据。
+    // 0.5.5 起不再算跨物种总分：lensScore + health 是唯一口径（专家 Q2）。
     const clientBytesOfPlugin = plugin.clientBytes ?? 0;
     const ownerTools = (bag.cost?.tools ?? []).filter((tool) => tool.owner === plugin.name);
     const staticTokens = costFacts?.staticTokens ?? 0;
@@ -180,10 +149,7 @@ export async function buildState(runtime, bag) {
       clientBytes: clientBytesOfPlugin,
       lensScore: lens.value,
       lensDetail: lens.detail,
-      score: Math.round(score * 10) / 10,
       ...spikeFacts(plugin.name, trackedTokens({ tokens: dims.cost.tokens, staticTokens }), historyDoc, { days: baselineDays, minBaseline: baselineMin, spikePct }),
-      grade,
-      gradeGate,
       verdicts: [],
     });
   }
@@ -191,15 +157,17 @@ export async function buildState(runtime, bag) {
   const decidedNames = (config.decisions?.disableCandidates ?? [])
     .map((item) => (typeof item === 'string' ? item : item?.name))
     .filter((name) => typeof name === 'string' && name !== '');
-  const judged = rows.filter((row) => !row.self).sort((a, b) => a.score - b.score);
+  // 按透镜分升序：低的先看。没有透镜分（日志拒判）的行排最后。
+  const judged = rows
+    .filter((row) => !row.self)
+    .sort((a, b) => (a.lensScore ?? 999) - (b.lensScore ?? 999));
   const selfRow = rows.find((row) => row.self) ?? null;
   const state = {
     version: 2,
     generatedAt: new Date().toISOString(),
     profile: { name: runtime.profileName, dir: runtime.profileDir },
     windowDays: bag.usage?.windowDays ?? config.benefit?.windowDays ?? 30,
-    weights,
-    totals: totalsOf({ rows, judged, bag, config, countGrades, unattributedPrefix, selfRow }),
+    totals: totalsOf({ rows, judged, bag, config, unattributedPrefix, selfRow }),
     degradation: bag.sessions?.degradation ?? null,
     self: selfRow,
     plugins: judged,
@@ -224,12 +192,11 @@ export async function buildState(runtime, bag) {
     const codes = canonicalCodes(verdictsFor(row, verdictCtx));
     row.verdicts = refusedFormat ? codes.filter((code) => code === 'P0_SECURITY') : codes;
     if (refusedFormat) {
-      row.score = null;
-      row.grade = '—';
+      row.lensScore = null;
     }
     row.health = refusedFormat ? 'unknown' : healthOf(row);
   }
-  if (refusedFormat) state.totals.grades = { '—': state.plugins.length };
+  state.totals.byHealth = countBy(state.plugins, 'health');
   rankWithinForm(state.plugins, { minPeers: config.lenses?.minPeers ?? 5 });
   state.forms = groupForms(state.plugins);
   state.totals.byForm = Object.fromEntries(Object.entries(state.forms).map(([form, group]) => [form, group.count]));

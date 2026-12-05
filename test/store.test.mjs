@@ -67,17 +67,17 @@ test('loadConfig：用户 config.json 深合并覆盖默认值，坏文件只告
   const home = tmpDir();
   const paths = buildPaths(home, 'test');
   await fsp.mkdir(paths.storage, { recursive: true });
-  await fsp.writeFile(paths.config, JSON.stringify({ weights: { cost: 40 }, security: { overrides: { x: 90 } } }), 'utf8');
+  await fsp.writeFile(paths.config, JSON.stringify({ cost: { softLimit: 999 }, security: { overrides: { x: 90 } } }), 'utf8');
   const loaded = await loadConfig(paths);
-  assert.equal(loaded.config.weights.cost, 40);
-  assert.equal(loaded.config.weights.security, defaults().weights.security);
+  assert.equal(loaded.config.cost.softLimit, 999);
+  assert.equal(loaded.config.cost.hardLimit, defaults().cost.hardLimit);
   assert.equal(loaded.config.security.overrides.x, 90);
   assert.deepEqual(loaded.warnings, []);
 
   await fsp.writeFile(paths.config, '[]', 'utf8');
   const broken = await loadConfig(paths);
   assert.deepEqual(broken.warnings, ['config.json 不是对象，已忽略']);
-  assert.deepEqual(broken.config.weights, defaults().weights);
+  assert.deepEqual(broken.config.cost, defaults().cost);
 
   // 畸形 JSON 与半截文件同样只告警，必须能回落到默认值（专家 Q15）
   await fsp.writeFile(paths.config, '{broken', 'utf8');

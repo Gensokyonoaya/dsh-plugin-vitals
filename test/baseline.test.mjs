@@ -98,7 +98,7 @@ function anchorBag() {
   };
 }
 
-test('Holdout 基准：四个锚点的相对排序与等级冻结', async () => {
+test('Holdout 基准：四个锚点的相对排序与健康态冻结', async () => {
   const runtime = runtimeWithConfig({
     security: {
       overrides: {
@@ -109,18 +109,20 @@ test('Holdout 基准：四个锚点的相对排序与等级冻结', async () => 
     decisions: { disableCandidates: ['dsh-univer-office'] },
   });
   const state = await buildState(runtime, anchorBag());
-  const ordered = [...state.plugins].sort((a, b) => b.score - a.score);
+  const ordered = [...state.plugins].sort((a, b) => (b.lensScore ?? 0) - (a.lensScore ?? 0));
   const order = ordered.map((row) => row.name);
 
   assert.deepEqual(
     order,
-    ['dsh-ops', 'dsh-config-manager', 'dsh-mcp-connector', 'dsh-univer-office'],
-    '锚点相对排序变了：评分公式的改动需要显式升 formulaVersion',
+    ['dsh-ops', 'dsh-mcp-connector', 'dsh-config-manager', 'dsh-univer-office'],
+    '锚点相对排序变了：透镜公式的改动需要显式升 formulaVersion',
   );
-  assert.equal(ordered[0].grade, 'A', 'dsh-ops 应保持 A（高频在用）');
-  assert.ok(['C', 'D'].includes(ordered[1].grade), 'dsh-config-manager 应在 C/D');
-  assert.ok(['C', 'D'].includes(ordered[2].grade), 'dsh-mcp-connector 应在 C/D');
-  assert.equal(ordered[3].grade, 'D', 'dsh-univer-office 应保持 D（零调用且已拍板停用）');
+  assert.ok(ordered[0].lensScore >= 70, 'dsh-ops 高频在用，透镜分应偏高');
+  assert.equal(ordered[0].health, 'healthy');
+  assert.equal(ordered[1].health, 'blocked', 'dsh-mcp-connector 有未核实红线，健康态应为阻断');
+  assert.ok(['watch', 'action', 'blocked', 'unknown'].includes(ordered[2].health));
+  assert.ok(['watch', 'action', 'blocked', 'unknown'].includes(ordered[3].health));
+  assert.ok(['watch', 'action'].includes(ordered[3].health), '拍板项至少不是 healthy');
 
   // 拍板项只出 DECIDED，不再被 IDLE_EXPENSIVE 重复催办。
   assert.deepEqual(ordered[3].verdicts, ['DECIDED']);

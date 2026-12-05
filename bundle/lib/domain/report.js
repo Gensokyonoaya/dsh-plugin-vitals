@@ -11,9 +11,29 @@ function fmtTokens(tokens) {
   return String(Math.round(tokens));
 }
 
-function displayScore(plugin) {
-  if (plugin.score === null || plugin.score === undefined) return '—';
-  return String(Math.round(plugin.score));
+const HEALTH_ZH = { blocked: '阻断', action: '待行动', watch: '观察', healthy: '健康' };
+const SRM_ZH = { strategic: '战略', leverage: '杠杆', bottleneck: '瓶颈', routine: '常规' };
+
+function lensOf(plugin) {
+  return plugin.lensScore === null || plugin.lensScore === undefined ? '—' : String(Math.round(plugin.lensScore));
+}
+
+function srmSection(plugins) {
+  const lines = ['## 供应组合（SRM 四象限）', '', '| 组合 | 数量 | 透镜中位数 | 代表插件 |', '| --- | --- | --- | --- |'];
+  for (const key of ['strategic', 'leverage', 'bottleneck', 'routine']) {
+    const rows = plugins.filter((p) => (p.srm ?? 'routine') === key);
+    const values = rows.map((p) => p.lensScore).filter((v) => typeof v === 'number').sort((a, b) => b - a);
+    const median = values.length === 0 ? '—' : String(Math.round(values[Math.floor(values.length / 2)]));
+    const top = rows
+      .slice()
+      .sort((a, b) => (b.lensScore ?? 0) - (a.lensScore ?? 0))
+      .slice(0, 3)
+      .map((p) => p.name)
+      .join('、') || '—';
+    lines.push(`| ${SRM_ZH[key]} | ${rows.length} | ${median} | ${top} |`);
+  }
+  lines.push('', '瓶颈型只能由用户人工标注（`record kind=classify value=srm:bottleneck`）。', '');
+  return lines;
 }
 
 export function reportMarkdown(state) {
@@ -57,32 +77,33 @@ export function reportMarkdown(state) {
       ? [
           '下列插件已连续挂起在「观察/停用候选/高耗低频」且零调用，本期必须给出结论（挂起期数见下表）：',
           '',
-          '| 插件 | 挂起期数 | 等级 | 调用 | 建议码 | 处置（二选一） |',
-          '| --- | --- | --- | --- | --- | --- |',
+          '| 插件 | 挂起期数 | 调用 | 建议码 | 处置（二选一） |',
+          '| --- | --- | --- | --- | --- |',
           ...state.todo.map(
-            (row) => `| ${row.name} | ${row.periods ?? 2} | ${row.grade ?? '—'} | ${row.calls ?? 0} | ${(row.codes ?? []).join(', ') || '—'} | 停用（写 decisions.disableCandidates）或保留（写 benefit.essential） |`,
+            (row) => `| ${row.name} | ${row.periods ?? 2} | ${row.calls ?? 0} | ${(row.codes ?? []).join(', ') || '—'} | 停用（写 decisions.disableCandidates）或保留（写 benefit.essential） |`,
           ),
           '',
         ]
       : ['本期没有需要清零的遗留项。', '']),
-    '## 评分总表',
+    '## 体检总表',
     '',
-    '| 等级 | 形态 | 透镜 | 分数 | 插件 | 版本 | 安全 | 效益 | 成本 | 可靠 | 维护 | token | 调用 |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| 健康 | 形态 | 透镜 | 插件 | 版本 | 安全 | 效益 | 成本 | 可靠 | 维护 | token | 调用 |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const p of state.plugins) {
     lines.push(
-      `| ${p.grade} | ${p.form ?? 'execution'} | ${p.lensScore ?? '—'} | ${displayScore(p)} | ${p.name} | ${p.version ?? '—'} | ${Math.round(p.dims.security.value)} | ${p.dims.benefit.notApplicable === true ? '—' : Math.round(p.dims.benefit.value)} | ${Math.round(p.dims.cost.value)} | ${Math.round(p.dims.reliability.value)} | ${Math.round(p.dims.maintenance.value)} | ${fmtTokens(p.tokens)} | ${p.calls} |`,
+      `| ${HEALTH_ZH[p.health] ?? p.health ?? '—'} | ${p.form ?? 'execution'} | ${lensOf(p)} | ${p.name} | ${p.version ?? '—'} | ${Math.round(p.dims.security.value)} | ${p.dims.benefit.notApplicable === true ? '—' : Math.round(p.dims.benefit.value)} | ${Math.round(p.dims.cost.value)} | ${Math.round(p.dims.reliability.value)} | ${Math.round(p.dims.maintenance.value)} | ${fmtTokens(p.tokens)} | ${p.calls} |`,
     );
   }
-  lines.push('', '## 建议', '');
+  lines.push('', ...srmSection(state.plugins));
+  lines.push('## 建议', '');
   const groups = groupVerdicts(state.plugins);
   if (groups.length === 0) {
     lines.push('本期没有建议。');
   } else {
     for (const group of groups) {
       lines.push(`### [${group.code}] ${group.zh}（${group.plugins.length}）`, '', group.advice, '');
-      for (const p of group.plugins) lines.push(`- ${p.name}（${displayScore(p)} 分，${fmtTokens(p.tokens)} token）`);
+      for (const p of group.plugins) lines.push(`- ${p.name}（透镜 ${lensOf(p)}，${fmtTokens(p.tokens)} token）`);
       lines.push('');
     }
   }

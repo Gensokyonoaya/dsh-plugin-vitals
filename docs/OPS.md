@@ -48,11 +48,11 @@ plugin_ops action=status    # 看 admission.blockReasons：p0-unverified / over-
 | 「距上次结账」 | 治理节奏；期内重复 report 只覆盖 |
 | 待办卡里的「N 期」 | 已连续挂起 N 期未处置，建议这次给结论 |
 | 能力面「高/中/低」 | 只是能力声明（可联网/可读写），不等于有漏洞 |
-| 表格「形态」列 | 横轴五形态；形态决定看哪个透镜，不改分数权重 |
+| 表格「形态」列 | 横轴五形态；形态决定看哪个透镜，不改分 |
 | 「供应组合」行 | 纵轴 SRM：strategic / leverage / routine，`bottleneck` 只认人工标注；`leverage` 必须有遥测证据 |
 | `P0_SECURITY` | 缺陷型红线未核实，先读代码 |
 | `IDLE_EXPENSIVE` | 贵而不用；它压住 WATCH，不会再出现两个码 |
-| `DISABLE_CANDIDATE` | D 级且 0 调用；与 `IDLE_EXPENSIVE` 可同时出现（前者看等级，后者看开销） |
+| `DISABLE_CANDIDATE` | 透镜 <50 且 0 调用；与 `IDLE_EXPENSIVE` 可同时出现（前者看透镜，后者看开销） |
 | `DECIDED` | 你已拍板停用；执行后重跑一次复核 |
 
 ## 4. 决策写在 config.json（不由插件代写）
@@ -91,9 +91,10 @@ plugin_ops action=status    # 看 admission.blockReasons：p0-unverified / over-
 2. `node --test`（全绿）→ `node build/selfcheck.mjs` → `node tools/ws-check.mjs`
 3. `plugin_manager` `remove_bundle` → `install_bundle`（HMR 开着必须成对）
 4. 冒烟：`status` / `scan force wait=true` / `verdict` / `explain` / `report out=…`；路由 `401`；槽位复查
-5. `git add` → `node tools/commit.mjs -m "…"` → `node build/publish.mjs`（tag `v<version>`）
-6. `node build/release.mjs`（`npm.cmd pack` + Release 附件）→ 等 CI 绿
-7. 文档提交后再 `node build/publish.mjs --no-tag`（避免移动已发布的 tag）
+5. `git add` → `node tools/commit.mjs -m "…"`（工作区是唯一真源）
+6. `node build/snapshot-publish.mjs --remote <公开仓 git-url> --tag v<version>`（白名单快照 + leak-scan，永不 force；Git for Windows 不能 spawn `.sh` 形式的 `GIT_ASKPASS`，用临时 remote URL 带凭据，推完立刻还原）
+7. `node build/release.mjs --tag v<version>`（`npm pack` + Release 附件；`RELEASE_REPO=owner/repo` 可覆盖仓库探测）→ 等 CI 绿
+8. 发布结果回填 CHANGELOG 后再 `git commit` 一次；**公开仓的 tag 不移动**，tag 只随快照发布新增
 
 ## 7. 迭代护栏（取代「停码期」）
 
@@ -119,6 +120,6 @@ plugin_ops action=status    # 看 admission.blockReasons：p0-unverified / over-
 ## 9. 已知限制
 
 - `dsh-trust-check` 单次 80–280s；默认超时 600s，按包增量后通常 0 次 CLI。
-- 会话日志格式由宿主决定；格式变了会显式告警并拒绝出总分，而不是给 0 分。
+- 会话日志格式由宿主决定；格式变了会显式告警并拒绝出分，而不是给 0 分。
 - 归属靠声明 + 前缀表；出现 `unattributed` 就说明该补规则了。
 - 数据都在本地 JSON；没有多机同步（config-manager 可作为外部手段）。

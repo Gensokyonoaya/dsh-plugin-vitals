@@ -82,9 +82,9 @@ test('staleWatchlist：连续两期未处置会单独提示', async () => {
 test('评分表：按形态时无排序按钮，切到按行动后出现', async () => {
   const { api, react } = loadClient(baseFixture);
   const first = await render(panelOf(api), {}, react);
-  assert.doesNotMatch(first.text, /sort\.grade/);
+  assert.doesNotMatch(first.text, /sort\.lens/);
   const second = await clickAndRender(panelOf(api), (node) => node.type === 'button' && [].concat(node.children ?? []).includes('view.action'), react);
-  assert.match(second.text, /sort\.grade/);
+  assert.match(second.text, /sort\.lens/);
   assert.match(second.text, /filter\.attention/);
   assert.match(second.text, /filter\.all/);
   assert.match(second.text, /filter\.surface/);
@@ -116,10 +116,10 @@ test('预算超限：进度条标红并给出超出量', async () => {
   assert.ok(bar.length > 0);
 });
 
-test('底栏：自身预算、权重、告警折叠', async () => {
+test('底栏：自身预算、告警折叠', async () => {
   const { api, react } = loadClient(withFixture({ warnings: ['w1', 'w2', 'w3', 'w4', 'w5'] }));
   const { text } = await render(panelOf(api), {}, react);
   assert.match(text, /footer\.self/);
-  assert.match(text, /footer\.weights/);
+  assert.equal(/footer\.weights/.test(text), false, '0.5.5 起不再显示权重行');
   assert.match(text, /warn\.more/);
 });

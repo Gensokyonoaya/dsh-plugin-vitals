@@ -55,7 +55,7 @@ export function benefitDimension(usageFacts, config, essential, extra = {}) {
  *   tokens ≤ softLimit(2000)：100 → 80（温和，避免小插件互踩）
  *   tokens >  softLimit     ：80 → 0（每多 1000 token 掉 20 分，hardLimit 6000 归零）
  */
-export function costDimension(costFacts, config, usage) {
+export function costDimension(costFacts, config) {
   const cfg = config.cost ?? {};
   if (costFacts === undefined) return { value: 70, untested: true, tokens: 0, toolCount: 0 };
   const tokens = costFacts.tokens ?? 0;
@@ -64,20 +64,12 @@ export function costDimension(costFacts, config, usage) {
   let value;
   if (tokens <= soft) value = 100 - (tokens / soft) * (cfg.softPenalty ?? 20);
   else value = 80 - ((tokens - soft) / (hard - soft)) * 80;
-  // 成本与效益联动（专家 D2）：高频主力插件（默认 30 天 ≥500 次）不该因为「工具面宽」被打成 D 级。
-  // 不做特例豁免（不写死 dsh-ops），而是用「调用量」这条可解释的门槛锁下限，explain 会打印依据。
-  const floorCfg = cfg.callsFloor ?? {};
-  const calls = usage?.calls ?? 0;
-  const floored = calls >= (floorCfg.minCalls ?? 500) && clamp(value) < (floorCfg.floor ?? 50);
-  if (floored) value = floorCfg.floor ?? 50;
   return {
     value: clamp(value),
     tokens,
     toolCount: costFacts.toolCount ?? 0,
     staticTokens: costFacts.staticTokens ?? 0,
     untested: false,
-    calls,
-    flooredCalls: floored,
   };
 }
 
@@ -114,12 +106,4 @@ export function maintenanceDimension(marketFacts, installedVersion, config) {
       : 0;
   if (behind >= (cfg.minorBehindThreshold ?? 2)) value -= cfg.minorBehindPenalty ?? 10;
   return { value: clamp(value), publishedAt, behind };
-}
-
-export function gradeOf(score, config) {
-  const entries = Object.entries(config.grades ?? {}).sort((a, b) => b[1] - a[1]);
-  for (const [grade, min] of entries) {
-    if (score >= min) return grade;
-  }
-  return 'D';
 }

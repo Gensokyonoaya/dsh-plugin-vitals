@@ -14,7 +14,8 @@ export function hintFor(plugin) {
   return {
     disable: enabledRows.map((row) => `plugin_manager set_plugin enabled=false target=include:${row.id}`).join('\n'),
     uninstall: `plugin_manager remove_bundle target=${plugin.name}`,
-    prompt: `请用 plugin_ops explain ${plugin.name} 说明它的五维评分与工具面开销，并给出停用/替换/保留的判断依据；不要自行修改配置。`,
+    prompt: `请用 plugin_ops explain ${plugin.name} 说明它的形态、透镜分与工具面开销，并给出停用/替换/保留的判断依据；不要自行修改配置。`,
+    record: `plugin_ops action=record kind=decision plugin=${plugin.name} value=keep note=<为什么保留>`,
   };
 }
 

@@ -12,10 +12,17 @@ const BAR = (value, width = 10) => {
   return '█'.repeat(filled) + '░'.repeat(width - filled);
 };
 
-/** 展示层只给整数：一位小数留给 explain（第三轮 D8）。 */
-function displayScore(plugin) {
-  if (plugin.score === null || plugin.score === undefined) return '—';
-  return String(Math.round(plugin.score));
+/** 0.5.5 起不再有跨物种总分：只展示形态内透镜分。 */
+function lensStr(plugin) {
+  if (plugin.lensScore === null || plugin.lensScore === undefined) return '—';
+  return String(Math.round(plugin.lensScore));
+}
+
+const HEALTH_ZH = { blocked: '阻断', action: '待行动', watch: '观察', healthy: '健康' };
+
+function healthLine(state) {
+  const counts = state.totals?.byHealth ?? {};
+  return `健康分布：阻断 ${counts.blocked ?? 0} / 待行动 ${counts.action ?? 0} / 观察 ${counts.watch ?? 0} / 健康 ${counts.healthy ?? 0}`;
 }
 
 function selfBudgetLine(state) {
@@ -36,7 +43,7 @@ export function statusText(state, scan = null) {
   const lines = [
     `插件管家 · profile ${state.profile.name} · ${state.generatedAt}`,
     `插件 ${total.plugins} 个（启用 ${total.enabled}）｜工具 ${total.tools} 个｜工具面：最近一次请求 ${fmtTokens(total.latestTokens)} token（窗口最宽 ${fmtTokens(total.headerTokens)}；排名按启用插件上限 ${fmtTokens(total.toolTokens)}）｜技能描述 ${fmtTokens(total.staticTokens ?? 0)}${(total.userSkillTokens ?? 0) > 0 ? `（用户级另计 ${fmtTokens(total.userSkillTokens)}）` : ''}`,
-    `窗口 ${state.windowDays} 天调用 ${total.calls} 次｜等级 A${total.grades.A ?? 0} B${total.grades.B ?? 0} C${total.grades.C ?? 0} D${total.grades.D ?? 0}`,
+    `窗口 ${state.windowDays} 天调用 ${total.calls} 次｜${healthLine(state)}`,
   ];
   const unattributed = total.unattributed ?? { tools: 0, tokens: 0, prefix: '' };
   if (unattributed.tools > 0) {
@@ -100,12 +107,12 @@ export function statusText(state, scan = null) {
 
 export function scanText(state, limit = 20) {
   const lines = [statusText(state)];
-  lines.push('', `评分（按分数升序，前 ${Math.min(limit, state.plugins.length)}/${state.plugins.length}）：`);
-  lines.push('  等级 形态      透镜 分数  安全 效益 成本 可靠 维护  工具面   调用 插件');
+  lines.push('', `体检（按透镜分升序，前 ${Math.min(limit, state.plugins.length)}/${state.plugins.length}）：`);
+  lines.push('  健康   形态      透镜  安全 效益 成本 可靠 维护  工具面   调用 插件');
   for (const plugin of state.plugins.slice(0, limit)) {
     const d = plugin.dims;
     lines.push(
-      `  ${plugin.grade}    ${String(plugin.form ?? 'execution').padEnd(9)} ${String(Math.round(plugin.lensScore ?? 0)).padStart(4)} ${displayScore(plugin).padStart(5)}  ${String(Math.round(d.security.value)).padStart(4)} ${(d.benefit.notApplicable === true ? '   —' : String(Math.round(d.benefit.value)).padStart(4))} ${String(Math.round(d.cost.value)).padStart(4)} ${String(Math.round(d.reliability.value)).padStart(4)} ${String(Math.round(d.maintenance.value)).padStart(4)}  ${fmtTokens(plugin.tokens).padStart(6)} ${fmtCalls(plugin.calls).padStart(6)} ${plugin.name}${plugin.enabled ? '' : '（已停用）'}`,
+      `  ${(HEALTH_ZH[plugin.health] ?? plugin.health ?? '—').padEnd(4)}  ${String(plugin.form ?? 'execution').padEnd(9)} ${lensStr(plugin).padStart(4)}  ${String(Math.round(d.security.value)).padStart(4)} ${(d.benefit.notApplicable === true ? '   —' : String(Math.round(d.benefit.value)).padStart(4))} ${String(Math.round(d.cost.value)).padStart(4)} ${String(Math.round(d.reliability.value)).padStart(4)} ${String(Math.round(d.maintenance.value)).padStart(4)}  ${fmtTokens(plugin.tokens).padStart(6)} ${fmtCalls(plugin.calls).padStart(6)} ${plugin.name}${plugin.enabled ? '' : '（已停用）'}`,
     );
   }
   if (state.self !== null) {
@@ -127,7 +134,7 @@ export function verdictText(state, limit = 20) {
     lines.push(`[${group.code}] ${group.zh}（${group.plugins.length}）`);
     lines.push(`  处置：${group.advice}`);
     for (const plugin of group.plugins.slice(0, limit)) {
-      lines.push(`  - ${plugin.name}@${plugin.version ?? '?'} 分数 ${displayScore(plugin)} 工具面 ${fmtTokens(plugin.tokens)} 调用 ${plugin.calls}`);
+      lines.push(`  - ${plugin.name}@${plugin.version ?? '?'} 透镜 ${lensStr(plugin)} 工具面 ${fmtTokens(plugin.tokens)} 调用 ${plugin.calls}`);
       if (group.code === 'DECIDED') {
         lines.push('    复制到会话执行（插件不会自己执行）：');
         lines.push(...executeHint(plugin));
@@ -146,10 +153,8 @@ export function explainText(state, name) {
     b.notApplicable === true
       ? `不适用：无工具表面，近 ${state.windowDays} 天调用量无法衡量`
       : `近 ${state.windowDays} 天 ${plugin.calls} 次调用、活跃 ${b.activeDays ?? 0} 天（${Math.round((b.activeRatio ?? 0) * 100)}%）；均摊 ${b.perToolScore}（${b.toolCount} 个工具，${(plugin.calls / Math.max(b.toolCount, 1)).toFixed(1)} 次/工具）+ 活跃 ${b.activeScore} → ${Math.round(b.value)}`;
-  const gateNote =
-    plugin.gradeGate === 'security' ? `；安全闸门：红线未核实，等级上限 C` : '';
   const lines = [
-    `${plugin.name}@${plugin.version ?? '?'} · ${plugin.grade} · ${plugin.score} 分${plugin.self ? '（自身）' : ''}${gateNote}`,
+    `${plugin.name}@${plugin.version ?? '?'} · ${plugin.form} · 透镜 ${lensStr(plugin)} · ${HEALTH_ZH[plugin.health] ?? plugin.health ?? '—'}${plugin.self ? '（自身）' : ''}`,
     `  形态 ${plugin.form}（${plugin.formSource === 'override' ? '用户指定' : '自动推断'}）+ 供应组合 ${plugin.srm}（${plugin.srmSource === 'override' ? '用户指定' : '自动推断'}）；透镜 ${plugin.lensScore} 分${plugin.self ? '' : `，同形态第 ${plugin.peerRank ?? '—'}/${plugin.peerCount ?? '—'}${plugin.peerPercentile === null || plugin.peerPercentile === undefined ? '' : `（前 ${plugin.peerPercentile}%）`}`}`,
     `  形态证据：${(plugin.formEvidence ?? []).join('；')}`,
     ...(plugin.srm === 'bottleneck' ? ['  已由用户标为瓶颈型，豁免低频闲置建议（P0 安全与版本更新仍照常提示）'] : []),
@@ -161,7 +166,7 @@ export function explainText(state, name) {
       ? `  成本 ${Math.round(d.cost.value)}（已停用，不占工具面）`
       : d.cost.noTools === true
         ? `  成本 ${Math.round(d.cost.value)}（不注册工具，每请求占用 0）`
-        : `  成本 ${Math.round(d.cost.value)}（工具面 ${fmtTokens(plugin.tokens - (plugin.staticTokens ?? 0))} token / ${plugin.toolCount} 个工具${d.cost.flooredCalls === true ? '，高频调用下限 50' : ''}${(plugin.staticTokens ?? 0) > 0 ? ` + 技能描述 ${fmtTokens(plugin.staticTokens)} token` : ''}）`,
+        : `  成本 ${Math.round(d.cost.value)}（工具面 ${fmtTokens(plugin.tokens - (plugin.staticTokens ?? 0))} token / ${plugin.toolCount} 个工具${(plugin.staticTokens ?? 0) > 0 ? ` + 技能描述 ${fmtTokens(plugin.staticTokens)} token` : ''}）`,
     `  可靠 ${Math.round(d.reliability.value)}（错误率 ${((d.reliability.errorRate ?? 0) * 100).toFixed(1)}%，调用 ${d.reliability.calls ?? 0} 次，安装失败 ${d.reliability.failures} 次${d.reliability.lowSample ? '，样本少' : ''}）`,
     `  维护 ${Math.round(d.maintenance.value)}（发布 ${plugin.publishedAt ?? '未知'}，落后 ${d.maintenance.behind} minor）`,
     plugin.capability === null || plugin.capability === undefined

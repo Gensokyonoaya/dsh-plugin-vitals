@@ -1,4 +1,4 @@
-# Plugin Butler (dsh-plugin-vitals)
+# Plugin Vitals (dsh-plugin-vitals)
 
 Operations companion for local DSH plugins: what is installed, what each plugin really costs in
 tokens per request, how often it is used, and whether it should stay.

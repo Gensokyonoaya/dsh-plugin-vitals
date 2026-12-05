@@ -38,11 +38,11 @@ function CopyButton({ text, label, t }) {
 
 function evidence(plugin, t) {
   return say(t, 'triage.evidence', {
-    grade: plugin.grade ?? '—',
-    score: plugin.score === null || plugin.score === undefined ? '—' : String(Math.round(plugin.score)),
+    grade: t(`health.${plugin.health ?? 'healthy'}`),
+    score: plugin.lensScore === null || plugin.lensScore === undefined ? '—' : String(Math.round(plugin.lensScore)),
     tokens: fmtTokens(plugin.tokens ?? 0),
     calls: plugin.calls ?? 0,
-  }) + (plugin.form ? ` · ${t(`form.${plugin.form}`)} 透镜 ${Math.round(plugin.lensScore ?? 0)}` : '');
+  }) + (plugin.form ? ` · ${t(`form.${plugin.form}`)}` : '');
 }
 
 function actionButtons(plugin, codes, t) {
@@ -94,7 +94,7 @@ export function TriageCard({ data, t }) {
       h('div', { key: 'l', className: c('muted') }, `${t('triage.title')} · ${todo.length}`),
       ...todo.map((row) => h(Item, {
         key: row.name,
-        plugin: { ...(byName.get(row.name) ?? { name: row.name, grade: row.grade, score: null, tokens: 0, calls: row.calls }), verdicts: row.codes },
+        plugin: { ...(byName.get(row.name) ?? { name: row.name, health: 'watch', lensScore: null, tokens: 0, calls: row.calls }), verdicts: row.codes },
         codes: row.codes,
         note: (row.periods ?? 0) >= 2 ? say(t, 'triage.periods', { periods: row.periods }) : null,
         t,

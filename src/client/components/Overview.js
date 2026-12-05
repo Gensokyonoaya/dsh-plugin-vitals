@@ -16,18 +16,20 @@ function kpi(label, value) {
 
 export function Overview({ data, t }) {
   const totals = data.totals ?? {};
-  const grades = totals.grades ?? {};
+  const byHealth = totals.byHealth ?? {};
   const admission = data.admission ?? {};
   const budget = admission.budget ?? 0;
   const latest = admission.latestTokens ?? totals.latestTokens ?? 0;
   const ratio = budget > 0 ? latest / budget : 0;
-  const gradeText = ['A', 'B', 'C', 'D'].map((key) => `${key} ${grades[key] ?? 0}`).join(' · ');
+  const healthText = ['blocked', 'action', 'watch', 'healthy']
+    .map((key) => `${t(`health.${key}`)} ${byHealth[key] ?? 0}`)
+    .join(' · ');
   return h('div', { className: `${c('card')} ${c('col')}` }, [
     h('div', { key: 'k', className: c('kpi') }, [
       kpi(t('kpi.surface'), fmtTokens(latest)),
       kpi(t('kpi.plugins'), `${totals.enabled ?? 0}/${totals.plugins ?? 0}`),
       kpi(t('kpi.calls'), String(totals.calls ?? 0)),
-      kpi(t('kpi.grades'), gradeText),
+      kpi(t('kpi.health'), healthText),
     ]),
     h('div', { key: 'b', className: c('row') }, [
       h('span', { key: 't', className: c('muted') }, t('budget.title')),

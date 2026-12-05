@@ -1,5 +1,6 @@
 /**
- * 建议码与跨期信号的契约测试：6 个码、一次性迁移、IDLE_EXPENSIVE 的边界。
+ * 建议码的契约测试：6 个码、旧码迁移、IDLE/WATCH 的优先级、健康态分组。
+ * 0.5.5 起判据改用透镜分与健康态，不再看 grade/score。
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,9 +8,11 @@ import fs from 'node:fs';
 import { verdictsFor, groupVerdicts, canonicalCode, canonicalCodes, VERDICT_META } from '../bundle/lib/domain/verdict.js';
 
 const defaults = JSON.parse(fs.readFileSync(new URL('../bundle/defaults.json', import.meta.url), 'utf8'));
+const OLD = new Date(Date.now() - 400 * 86400000).toISOString();
 
 const base = {
-  grade: 'B',
+  lensScore: 72,
+  installedAt: OLD,
   calls: 100,
   tokens: 100,
   dims: { security: { band: 'green', score: 90, redLines: [], override: null } },
@@ -35,8 +38,8 @@ test('旧码一次性映射到新码', () => {
   assert.deepEqual(canonicalCodes(['UPDATE_FAILED', 'WATCH', 'NEW_GRACE']), ['UPDATE_ISSUE', 'WATCH']);
 });
 
-test('IDLE_EXPENSIVE：工具面贵但几乎不用，不受等级限制', () => {
-  const idle = { ...base, grade: 'B', calls: 3, tokens: 4000 };
+test('IDLE_EXPENSIVE：工具面贵但几乎不用，不受透镜分限制', () => {
+  const idle = { ...base, calls: 3, tokens: 4000 };
   assert.deepEqual(verdictsFor(idle, { config: defaults, ops: {} }), ['IDLE_EXPENSIVE']);
   // 超过 idleMaxCalls 就不是「不用」，不再报
   assert.equal(verdictsFor({ ...idle, calls: 4 }, { config: defaults, ops: {} }).includes('IDLE_EXPENSIVE'), false);
@@ -44,8 +47,8 @@ test('IDLE_EXPENSIVE：工具面贵但几乎不用，不受等级限制', () => 
   assert.equal(verdictsFor({ ...idle, tokens: 800, calls: 1 }, { config: defaults, ops: {} }).includes('IDLE_EXPENSIVE'), false);
 });
 
-test('IDLE_EXPENSIVE 优先于 WATCH（C 级高耗低频不再挂观察）', () => {
-  const idleC = { ...base, grade: 'C', calls: 3, tokens: 4000 };
+test('IDLE_EXPENSIVE 优先于 WATCH（低透镜高耗低频不再挂观察）', () => {
+  const idleC = { ...base, lensScore: 55, calls: 3, tokens: 4000 };
   assert.deepEqual(verdictsFor(idleC, { config: defaults, ops: {} }), ['IDLE_EXPENSIVE']);
   // 人工拍板后只剩 DECIDED，不再重复挂 IDLE / WATCH
   const decided = {
@@ -55,15 +58,16 @@ test('IDLE_EXPENSIVE 优先于 WATCH（C 级高耗低频不再挂观察）', () 
   assert.deepEqual(verdictsFor({ ...idleC, name: 'idle-c' }, { config: decided, ops: {} }), ['DECIDED']);
 });
 
-test('没有 IDLE 的 C 级才是 WATCH（零码兜底）', () => {
-  const plainC = { ...base, grade: 'C', calls: 200, tokens: 900 };
-  assert.deepEqual(verdictsFor(plainC, { config: defaults, ops: {} }), ['WATCH']);
+test('透镜低于 65 且没有更严重的码才是 WATCH', () => {
+  const plain = { ...base, lensScore: 55, calls: 200, tokens: 900 };
+  assert.deepEqual(verdictsFor(plain, { config: defaults, ops: {} }), ['WATCH']);
+  assert.deepEqual(verdictsFor({ ...plain, lensScore: 80 }, { config: defaults, ops: {} }), []);
 });
 
-test('能力型红线不压 P0，也不进闸门', () => {
+test('能力型红线不压 P0', () => {
   const plugin = {
     ...base,
-    grade: 'A',
+    lensScore: 90,
     calls: 900,
     dims: { security: { band: 'red', score: null, redLines: ['reads credentials AND has network access'], override: null, capabilityOnly: true } },
   };
@@ -72,9 +76,9 @@ test('能力型红线不压 P0，也不进闸门', () => {
 
 test('已拍板的插件不再出现在更新/观察组，但安全红线仍可见', () => {
   const groups = groupVerdicts([
-    { name: 'retired', score: 40, verdicts: ['UPDATE_ISSUE', 'DECIDED', 'WATCH'] },
-    { name: 'risky', score: 30, verdicts: ['P0_SECURITY', 'DECIDED'] },
-    { name: 'watched', score: 60, verdicts: ['WATCH'] },
+    { name: 'retired', lensScore: 40, verdicts: ['UPDATE_ISSUE', 'DECIDED', 'WATCH'] },
+    { name: 'risky', lensScore: 30, verdicts: ['P0_SECURITY', 'DECIDED'] },
+    { name: 'watched', lensScore: 60, verdicts: ['WATCH'] },
   ]);
   const byCode = new Map(groups.map((group) => [group.code, group.plugins.map((plugin) => plugin.name)]));
   assert.deepEqual(byCode.get('UPDATE_ISSUE'), undefined);

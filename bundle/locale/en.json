@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Plugin Butler",
-    "description": "Operations assistant for local DSH plugins: inventory, per-request tool-surface cost, 30-day calls and failures, npm latest-version comparison, five-dimension scoring and retire/replace/watch advice. Read-only collection, advice only.",
+    "title": "Plugin Vitals",
+    "description": "Operations assistant for local DSH plugins: inventory, per-request tool-surface cost, 30-day calls, npm latest versions; form-aware (guardrail/gateway/knowledge/ui/execution) and SRM-aware lenses reporting health (blocked/action/watch/healthy) instead of a cross-species total score. Read-only collection, advice only; decisions go through record into the plugin ledger.",
     "detail": "docs/DETAIL.md"
   }
 }

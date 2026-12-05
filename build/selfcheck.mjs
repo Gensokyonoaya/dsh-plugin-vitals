@@ -10,8 +10,6 @@ import { fileURLToPath } from 'node:url';
 // 0.4.7：活文档收敛为三篇；01–09 已归档到 archive/2026-11/dsh-plugin-vitals-docs/
 const REQUIRED_DOCS = ['DESIGN.md', 'OPS.md', 'PARAMS.md', 'ARCHIVE.md'];
 const REQUIRED_DEFAULT_KEYS = [
-  'weights',
-  'grades',
   'security',
   'benefit',
   'cost',
