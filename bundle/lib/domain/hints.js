@@ -29,6 +29,7 @@ export function executeHint(plugin) {
   }
   // 已停用的插件再给一条「停用」命令只会让人以为还有动作没做（专家 Q18）。
   lines.push(`    卸载：${hint.uninstall}`);
+  lines.push('    （执行后跑一次 plugin_ops action=scan，该插件会从建议里消失）');
   return lines;
 }
 

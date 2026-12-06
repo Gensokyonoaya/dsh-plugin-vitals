@@ -4,6 +4,12 @@
 
 - **butler 残留清理**：`build/publish.mjs` 默认 `--remote` 由 `butler` 改为 `vitals-publish`（工作区发布 remote 已同步改名），子树临时分支改为 `vitals-baseline`/`vitals-publish`，临时目录前缀与环境变量（`VITALS_GIT`、`VITALS_PROXY`）去旧名；`build/release.mjs` 只探测 `vitals-publish`，不再回退 `butler`；`build/client.mjs` 产物的 IIFE 全局名 `ButlerClient` → `VitalsClient`（已重建，运行时行为不变）；`bundle/docs/DETAIL.md` 截图 alt 改「Plugin Vitals panel」、`bundle/icon.svg` aria-label 改「Plug-in Vitals」。旧私有仓 `dsh-plugin-butler` 已删除，发布链路只留 `vitals-publish`。
 
+## 0.5.6（2026-12-06）
+
+- 按 `friction.md` 修三处可见性：`status` 现在会显示扫描进度与已跑秒数；结账到点带 `⏰ 该结账了`；复制停用命令后附一行「执行后 scan 会看到它消失」。
+- 界面类插件的工具面列显示 `client.js` 体积（如 `12.4KB`），不再整列空白。
+- `OPS.md` 补「连续 4 周、每周一次 report」的建议节奏。
+
 ## 0.5.5（2026-12-05）
 
 > 发布：<https://github.com/Gensokyonoaya/dsh-plugin-vitals/releases/tag/v0.5.5>（未发 npm）

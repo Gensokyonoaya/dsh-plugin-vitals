@@ -82,6 +82,7 @@ export function panelView(state, history, scan, staleNames, todoRows = []) {
       lensScore: plugin.lensScore ?? null,
       spike: plugin.spike ?? null,
       lensDetail: plugin.lensDetail ?? null,
+      clientBytes: plugin.clientBytes ?? 0,
       peerRank: plugin.peerRank ?? null,
       peerCount: plugin.peerCount ?? null,
       peerPercentile: plugin.peerPercentile ?? null,

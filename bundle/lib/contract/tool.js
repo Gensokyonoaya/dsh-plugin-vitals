@@ -107,7 +107,7 @@ export function registerTool(sctx, runtime) {
       let text;
       switch (action) {
         case 'status':
-          text = statusText(state);
+          text = statusText(state, await readScanProgress(runtime));
           break;
         case 'cost':
           text = costText(state, limit);

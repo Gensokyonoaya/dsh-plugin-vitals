@@ -52,7 +52,9 @@ export function statusText(state, scan = null) {
     );
   }
   if (scan?.running === true) {
-    lines.push(`扫描中 ${scan.done}/${scan.total}${scan.current ? `（${scan.current}）` : ''}${scan.startedAt ? `，开始于 ${scan.startedAt}` : ''}`);
+    const startedMs = scan.startedAt ? Date.parse(scan.startedAt) : NaN;
+    const elapsed = Number.isFinite(startedMs) ? `，已跑 ${Math.max(0, Math.round((Date.now() - startedMs) / 1000))} 秒` : '';
+    lines.push(`扫描中 ${scan.done}/${scan.total || '?'}${scan.current ? `（正在 ${scan.current}）` : ''}${elapsed}`);
   } else if (scan?.aborted === true) {
     // 宿主重启会留下「未完成」的进度文件：pid 不匹配说明它已经是僵尸，别让人一直等。
     lines.push(`上次扫描中断（进程已不在），status 读的是上次结果；要重扫请 scan force`);
@@ -97,12 +99,19 @@ export function statusText(state, scan = null) {
     lines.push(
       cadence.lastPeriodAt === null
         ? `尚未结账：跑一次 report 即结一期（冷却期 ${cadence.cooldownDays} 天，期内重复结账只覆盖同一期）`
-        : `距上次结账 ${cadence.daysSince} 天（冷却期 ${cadence.cooldownDays} 天）${cadence.due === true ? '，可以结新一期' : '，期内结账会覆盖同一期'}`,
+        : `${cadence.due === true ? '⏰ 该结账了：' : ''}距上次结账 ${cadence.daysSince} 天（冷却期 ${cadence.cooldownDays} 天）${cadence.due === true ? '，跑一次 report 结本期' : '，期内结账会覆盖同一期'}`,
     );
   }
   lines.push(selfBudgetLine(state));
   if (warnCount > 0) lines.push(`采集告警 ${warnCount} 条（详见 scan）`);
   return lines.join('\n');
+}
+
+/** 工具面列：界面类插件没有工具 token，显示 client.js 体积，避免整列空白。 */
+function costCell(plugin) {
+  const bytes = plugin.clientBytes ?? 0;
+  if ((plugin.tokens ?? 0) === 0 && bytes > 0) return `${(bytes / 1024).toFixed(1)}KB`;
+  return fmtTokens(plugin.tokens ?? 0);
 }
 
 export function scanText(state, limit = 20) {
@@ -112,7 +121,7 @@ export function scanText(state, limit = 20) {
   for (const plugin of state.plugins.slice(0, limit)) {
     const d = plugin.dims;
     lines.push(
-      `  ${(HEALTH_ZH[plugin.health] ?? plugin.health ?? '—').padEnd(4)}  ${String(plugin.form ?? 'execution').padEnd(9)} ${lensStr(plugin).padStart(4)}  ${String(Math.round(d.security.value)).padStart(4)} ${(d.benefit.notApplicable === true ? '   —' : String(Math.round(d.benefit.value)).padStart(4))} ${String(Math.round(d.cost.value)).padStart(4)} ${String(Math.round(d.reliability.value)).padStart(4)} ${String(Math.round(d.maintenance.value)).padStart(4)}  ${fmtTokens(plugin.tokens).padStart(6)} ${fmtCalls(plugin.calls).padStart(6)} ${plugin.name}${plugin.enabled ? '' : '（已停用）'}`,
+      `  ${(HEALTH_ZH[plugin.health] ?? plugin.health ?? '—').padEnd(4)}  ${String(plugin.form ?? 'execution').padEnd(9)} ${lensStr(plugin).padStart(4)}  ${String(Math.round(d.security.value)).padStart(4)} ${(d.benefit.notApplicable === true ? '   —' : String(Math.round(d.benefit.value)).padStart(4))} ${String(Math.round(d.cost.value)).padStart(4)} ${String(Math.round(d.reliability.value)).padStart(4)} ${String(Math.round(d.maintenance.value)).padStart(4)}  ${costCell(plugin).padStart(6)} ${fmtCalls(plugin.calls).padStart(6)} ${plugin.name}${plugin.enabled ? '' : '（已停用）'}`,
     );
   }
   if (state.self !== null) {

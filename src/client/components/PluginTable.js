@@ -162,7 +162,9 @@ export function PluginTable({ plugins, t }) {
       h('td', {
         key: 't',
         className: `${c('td')} ${c('num')}${(plugin.tokens ?? 0) === 0 ? ` ${c('zero')}` : ''}`,
-      }, `${fmtTokens(plugin.tokens)} / ${plugin.calls ?? 0}`),
+      }, (plugin.tokens ?? 0) === 0 && (plugin.clientBytes ?? 0) > 0
+        ? `${(plugin.clientBytes / 1024).toFixed(1)}KB / ${plugin.calls ?? 0}`
+        : `${fmtTokens(plugin.tokens)} / ${plugin.calls ?? 0}`),
     ]));
     if (open === plugin.name) body.push(h(Drawer, { key: plugin.name + ':drawer', plugin, t, span: head.length }));
     }
