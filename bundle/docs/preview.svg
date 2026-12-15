@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img" aria-label="插件管家面板：预算进度条、待办分诊卡、插件评分表（可展开抽屉）、趋势折线与自身预算底栏">
+  <rect width="640" height="300" fill="#ffffff"/>
+  <!-- L1 标题 + 预算条 -->
+  <rect x="16" y="14" width="120" height="12" rx="3" fill="#1f2328"/>
+  <rect x="16" y="34" width="608" height="6" rx="3" fill="#e6e8eb"/>
+  <rect x="16" y="34" width="380" height="6" rx="3" fill="#0969da"/>
+  <!-- L2 待办分诊 -->
+  <rect x="16" y="54" width="608" height="58" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+  <rect x="28" y="66" width="70" height="10" rx="2" fill="#57606a"/>
+  <rect x="28" y="84" width="250" height="8" rx="2" fill="#8c959f"/>
+  <rect x="28" y="98" width="180" height="8" rx="2" fill="#afb8c1"/>
+  <rect x="470" y="76" width="70" height="18" rx="4" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="546" y="76" width="64" height="18" rx="4" fill="#ffffff" stroke="#d0d7de"/>
+  <!-- L3 表格 -->
+  <rect x="16" y="124" width="608" height="96" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <rect x="28" y="134" width="584" height="8" rx="2" fill="#e6e8eb"/>
+  <!-- 行 1 -->
+  <rect x="28" y="150" width="16" height="12" rx="3" fill="#ffffff" stroke="#1a7f37"/>
+  <rect x="52" y="151" width="120" height="10" rx="2" fill="#57606a"/>
+  <rect x="200" y="151" width="46" height="10" rx="2" fill="#8c959f"/>
+  <rect x="270" y="151" width="30" height="10" rx="2" fill="#8c959f"/>
+  <rect x="330" y="151" width="120" height="10" rx="2" fill="#d0d7de"/>
+  <!-- 行 2（展开态） -->
+  <rect x="28" y="172" width="16" height="12" rx="3" fill="#ffffff" stroke="#cf222e"/>
+  <rect x="52" y="173" width="150" height="10" rx="2" fill="#57606a"/>
+  <rect x="200" y="173" width="30" height="10" rx="2" fill="#8c959f"/>
+  <rect x="270" y="173" width="30" height="10" rx="2" fill="#8c959f"/>
+  <rect x="16" y="190" width="608" height="30" rx="6" fill="#f6f8fa"/>
+  <rect x="32" y="198" width="60" height="8" rx="2" fill="#8c959f"/>
+  <rect x="100" y="198" width="120" height="8" rx="2" fill="#d0d7de"/>
+  <rect x="32" y="208" width="60" height="8" rx="2" fill="#8c959f"/>
+  <rect x="100" y="208" width="90" height="8" rx="2" fill="#d0d7de"/>
+  <!-- L4 趋势 -->
+  <rect x="16" y="230" width="608" height="42" rx="8" fill="#ffffff" stroke="#d0d7de"/>
+  <polyline points="30,266 120,258 210,262 300,246 390,250 480,240 570,234" fill="none" stroke="#0969da" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- L5 底栏 -->
+  <rect x="16" y="280" width="240" height="8" rx="2" fill="#afb8c1"/>
+  <rect x="420" y="280" width="204" height="8" rx="2" fill="#d0d7de"/>
+</svg>
