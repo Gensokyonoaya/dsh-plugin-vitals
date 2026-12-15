@@ -6,7 +6,7 @@
 
 ## 状态
 
-0.5.5：退役跨物种总分，改为「形态 + 透镜 + 健康态」；新增 `plugin_ops({action:'record'})` 三类私有账本写入；面板与月报同步。测试 293 例，闸门 selfcheck / ws-check 全绿。
+0.5.7：适配 DSH 0.3.0-rc.2——路由鉴权交给宿主 `webServer`（`auth: 'required'`），manifest 声明 DSH `>=0.3.0-rc.2 <0.4.0-0` 与 React 19 peer；测试 303 例，闸门 selfcheck / ws-check 全绿。
 
 ## 文件地图
 

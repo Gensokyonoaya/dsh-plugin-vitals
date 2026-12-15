@@ -28,6 +28,7 @@ const ALLOWLIST = [
   /bundle[\\/]lib[\\/]contract[\\/]routes\.js$/,
   /bundle[\\/]lib[\\/]domain[\\/]score\.js$/,
   /test[\\/]migration\.test\.mjs$/,
+  /test[\\/]routes\.test\.mjs$/,
   /bundle[\\/]defaults\.json$/,
 ];
 

@@ -1,10 +1,17 @@
 # CHANGELOG
 
+## 0.5.7（2026-12-15）
+
+- 适配 DSH 0.3.0-rc.2：路由鉴权交给宿主 `webServer`（显式 `auth: 'required'`），不再依赖已删除的 `connection.requestRejection`，也不在 handler 内直接调用 `connection.admit`；`bundle/package.json` 的 `engines.dsh` 改为 `>=0.3.0-rc.2 <0.4.0-0`，`peerDependencies.react` 改为 `^19.0.0`。
+- 新增 `test/routes.test.mjs`：覆盖新旧路径注册与鉴权、`POST` 405、旧路径 `deprecation` 头、无 connection 服务时 GET 仍返回只读快照；`node --test` 303 例全绿。
+- `build/leak-scan.mjs` 允许 `test/routes.test.mjs` 提及旧路由别名（共享鉴权的回归测试）。
+
 ## 0.5.6（2026-12-06）
 
 - 按 `friction.md` 修三处可见性：`status` 现在会显示扫描进度与已跑秒数；结账到点带 `⏰ 该结账了`；复制停用命令后附一行「执行后 scan 会看到它消失」。
 - 界面类插件的工具面列显示 `client.js` 体积（如 `12.4KB`），不再整列空白。
 - `OPS.md` 补「连续 4 周、每周一次 report」的建议节奏。
+- 发布脚本：`snapshot-publish.mjs` 用 `--force-with-lease` 覆盖旧快照、支持 `PUBLISH_PROXY`；`release.mjs` 可重复上传同名附件（先删后传）。
 - 发布：`v0.5.6`，见 <https://github.com/Gensokyonoaya/dsh-plugin-vitals/releases/tag/v0.5.6>。
 
 ## 0.5.3（2026-12-05，未发布）

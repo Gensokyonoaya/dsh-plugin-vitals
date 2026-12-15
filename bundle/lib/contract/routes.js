@@ -1,10 +1,7 @@
 /**
  * HTTP 表面：GET /api/plugin-vitals/state —— 只给面板读的只读快照。
  *
- * 宿主 webServer 不做鉴权（route owner 自查），所以这里必须自己校验：
- * - 有 connection 服务：`requestRejection(req)` / `admit(req)` 的 `rejection` 存在即拒绝（403/401）；
- * - 没有 connection 服务（老宿主/测试环境）：fail-closed 返回 503，绝不裸奔出数据。
- * 注意 `admit()` 拒绝时返回的是 `{ rejection }` 对象（truthy），不能只看真假。
+ * 鉴权由宿主 webServer 负责（`auth: 'required'`），未认证连接在进入 handler 前已被拒绝。
  */
 import { ensureState, readScanProgress, startBackgroundScan } from '../app/runtime.js';
 import { readHistory, cadenceOf, staleWatchlist, todoSection } from '../domain/history.js';
@@ -21,12 +18,6 @@ function sendJson(res, status, body) {
   res.setHeader('content-type', 'application/json; charset=utf-8');
   res.setHeader('cache-control', 'no-store');
   res.end(payload);
-}
-
-function rejectionOf(connection, request) {
-  if (typeof connection.requestRejection === 'function') return connection.requestRejection(request);
-  const admission = typeof connection.admit === 'function' ? connection.admit(request) : undefined;
-  return admission !== null && typeof admission === 'object' && 'rejection' in admission ? admission.rejection : undefined;
 }
 
 export function panelView(state, history, scan, staleNames, todoRows = []) {
@@ -129,22 +120,6 @@ export function registerRoutes(sctx, runtime) {
         sendJson(response, 405, { error: 'method not allowed' });
         return;
       }
-      const ctx = runtime.ctx;
-      const connection = typeof ctx?.get === 'function' ? ctx.get('connection') : undefined;
-      if (connection === undefined || connection === null) {
-        sendJson(response, 503, { error: 'connection service unavailable' });
-        return;
-      }
-      try {
-        const rejection = rejectionOf(connection, request);
-        if (rejection !== undefined && rejection !== null) {
-          sendJson(response, typeof rejection === 'number' ? rejection : 401, { error: rejection === 403 ? 'forbidden' : 'unauthorized' });
-          return;
-        }
-      } catch {
-        sendJson(response, 401, { error: 'unauthorized' });
-        return;
-      }
       try {
         const url = new URL(request.url ?? PATH, 'http://localhost');
         const force = url.searchParams.get('force') === '1';
@@ -164,7 +139,7 @@ export function registerRoutes(sctx, runtime) {
       }
   };
   for (const [routePath, deprecated] of [[PATH, false], [LEGACY_PATH, true]]) {
-    const disposable = register.call(sctx.webServer, { kind: 'exact', path: routePath, handler: handlerFor(deprecated) });
+    const disposable = register.call(sctx.webServer, { kind: 'exact', path: routePath, auth: 'required', handler: handlerFor(deprecated) });
     if (typeof disposable === 'function') runtime.disposers.push(disposable);
   }
 }

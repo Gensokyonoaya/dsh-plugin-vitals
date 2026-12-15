@@ -69,7 +69,7 @@ DSH 每发一次请求，都会把**所有已注册工具的 schema** 塞进上�
   0.2.0 起结果按**内容指纹**（插件版本 + `cordis.patch.yml` mtime + 扫描器版本）永久复用，插件没变就不再跑 CLI。
 - 会话日志只解析 `tool/call`、`tool/result`、`request/header` 三类记录；错误文本只取前 400 字符且不落盘。
   细节见仓库 `docs/DESIGN.md` §5「隐私与数据边界」。
-- 面板路由 `GET /api/plugin-vitals/state` 走宿主连接鉴权；拿不到连接服务时 fail-closed 返回 503。
+- 面板路由 `GET /api/plugin-vitals/state` 由宿主 `webServer` 的 `auth: 'required'` 鉴权（未认证请求在进入 handler 前被拒绝）。
 
 ## 配置
 

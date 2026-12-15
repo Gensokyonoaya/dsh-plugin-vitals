@@ -22,7 +22,7 @@ contract → app → { domain, ingest, persist }
 
 ```
 host 半边（bundle/index.js 只做装配）
-  contract/    对外接口：tool(plugin_ops 定义/渲染) · command(/plugin-vitals) · routes(鉴权 GET) · skill(SKILL.md)
+  contract/    对外接口：tool(plugin_ops 定义/渲染) · command(/plugin-vitals) · routes(宿主鉴权 GET，webServer auth:'required') · skill(SKILL.md)
   app/         编排：runtime（配置/路径/单飞/后台扫描/持久化）→ 给下层注入 io 与 configOf 端口
   domain/      纯逻辑，零 IO：score · dimensions · security · verdict · history · signals · cadence
                · format · tables · report · hints · versions · util

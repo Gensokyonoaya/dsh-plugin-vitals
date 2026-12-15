@@ -82,7 +82,7 @@ plugin_ops action=status    # 看 admission.blockReasons：p0-unverified / over-
 | 「上次扫描中断（进程已不在）」 | 宿主重启留下的僵尸进度；`scan force` 重扫即可 |
 | 面板空白 | 客户端渲染期抛错被错误边界吞；看 DSH 日志，跑 `node --test test/client-states.test.mjs` |
 | 面板没有图标 | `factory()` 抛错导致槽位没注册；同样靠 `test/client-states.test.mjs` 复现 |
-| 路由 401/403 | 面板取数需要已认证连接；直接 `fetch` 不带凭据就是 401，属预期 |
+| 路由 401/403 | 宿主 `webServer` 的 `auth: 'required'` 拒绝未认证请求；直接 `fetch` 不带凭据就是 401，属预期 |
 | 「存储不可写，结果只在内存里」 | `storages/` 权限或磁盘问题；修好后再 `scan force`，否则历史不会累积 |
 | 月报里某维度是 `—` | 该维度「不适用」（无工具面/无数据），不是 0 分 |
 
