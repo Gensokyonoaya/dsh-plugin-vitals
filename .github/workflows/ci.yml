@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # esbuild 只在开发期用：装依赖后先校验产物与源码同步，再跑自检与单测
+      - run: npm ci
+      - run: node build/client.mjs --check
+      - run: node build/selfcheck.mjs
+      - run: node --test
