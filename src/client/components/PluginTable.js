@@ -52,6 +52,13 @@ function Drawer({ plugin, t, span }) {
       ? `${t('col.form')}：${t(`form.${plugin.form}`)}（${plugin.formSource === 'override' ? t('override.user') : t('override.auto')}）· ${t('col.lens')} ${Math.round(plugin.lensScore ?? 0)}`
       : null,
     plugin.srm ? `${t('col.srm')}：${t(`srm.${plugin.srm}`)}` : null,
+    plugin.spike
+      ? say(t, 'spike.detail', {
+          current: fmtTokens(plugin.spike.current ?? 0),
+          baseline: fmtTokens(plugin.spike.baseline ?? 0),
+          change: plugin.spike.change ?? 0,
+        })
+      : null,
     plugin.lensDetail
       ? `${t('drawer.lensDetail')}：${Object.entries(plugin.lensDetail)
           .filter(([, value]) => typeof value === 'number')
@@ -67,7 +74,7 @@ function Drawer({ plugin, t, span }) {
       ? `${t('advice.title')}：${(plugin.verdicts ?? []).map((code) => (VERDICT_CODES.includes(code) ? t(`advice.${code}`) : code)).join('、')}`
       : null,
   ].filter(Boolean);
-  return h('tr', null, h('td', { colSpan: span ?? 5, className: c('drawer') }, [
+  return h('tr', { id: `${PREFIX}-drawer-${plugin.name}` }, h('td', { colSpan: span ?? 5, className: c('drawer') }, [
     h('div', { key: 'd', className: c('title') }, t('drawer.dims')),
     ...DIMS.map((dim) => h(DimRow, { key: dim, label: t(`dim.${dim}`), value: dims[dim] })),
     benefit
@@ -89,8 +96,6 @@ function statusPills(plugin, t) {
       className: `${c('pill')}${level === 'high' ? ` ${c('pill-warn')}` : ''}`,
     }, t(key)));
   }
-  if (plugin.health === 'blocked') pills.push(h('span', { key: 'bk', className: `${c('pill')} ${c('pill-danger')}` }, t('health.blocked')));
-  if (plugin.health === 'action') pills.push(h('span', { key: 'ac', className: `${c('pill')} ${c('pill-warn')}` }, t('health.action')));
   if (pills.length === 0) pills.push(h('span', { key: 'none', className: c('dim') }, '—'));
   return pills;
 }
@@ -101,11 +106,16 @@ export function PluginTable({ plugins, t }) {
   const [filter, setFilter] = React.useState('all');
   const [open, setOpen] = React.useState(null);
   const [view, setView] = React.useState('form');
+  const [query, setQuery] = React.useState('');
+  const needle = query.trim().toLowerCase();
+  const searched = needle
+    ? list.filter((plugin) => String(plugin.name ?? '').toLowerCase().includes(needle))
+    : list;
   const filtered = filter === 'attention'
-    ? list.filter(attention)
+    ? searched.filter(attention)
     : filter === 'surface'
-      ? list.filter((plugin) => (plugin.tokens ?? 0) > 0 || (plugin.calls ?? 0) > 0)
-      : list;
+      ? searched.filter((plugin) => (plugin.tokens ?? 0) > 0 || (plugin.calls ?? 0) > 0)
+      : searched;
   // 按形态浏览时，组内按透镜分排；按行动浏览时尊重用户选的排序。
   const visible = sorted(filtered, view === 'form' ? 'lens' : sort);
   if (list.length === 0) {
@@ -133,19 +143,14 @@ export function PluginTable({ plugins, t }) {
     body.push(h('tr', {
       key: plugin.name,
       className: c('tr'),
-      tabIndex: 0,
-      'aria-expanded': open === plugin.name,
       onClick: () => setOpen(open === plugin.name ? null : plugin.name),
-      onKeyDown: (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          setOpen(open === plugin.name ? null : plugin.name);
-        }
-      },
     }, [
       h('td', { key: 'g', className: c('td') }, h('span', { className: c('row') }, [
         h('span', { key: 'hb', className: badge(plugin.health) }, t(`health.${plugin.health ?? 'healthy'}`)),
         ...statusPills(plugin, t),
+        plugin.spike && plugin.spike.alarm === true
+          ? h('span', { key: 'sp', className: `${c('pill')} ${c('pill-warn')}` }, say(t, 'spike.alarm', { change: plugin.spike.change }))
+          : null,
       ])),
       view === 'action' ? h('td', { key: 'f', className: c('td') }, t(`form.${plugin.form ?? 'execution'}`)) : null,
       h('td', { key: 'l', className: `${c('td')} ${c('num')}` }, [
@@ -154,10 +159,19 @@ export function PluginTable({ plugins, t }) {
           ? h('span', { key: 'r', className: c('dim') }, ` ${say(t, 'peer.rank', { rank: plugin.peerRank ?? 0, count: plugin.peerCount ?? 0 })}`)
           : null,
       ]),
-      h('td', { key: 'n', className: c('name') }, [
+      h('td', { key: 'n', className: c('name') }, h('button', {
+        type: 'button',
+        className: c('name-button'),
+        'aria-expanded': open === plugin.name,
+        'aria-controls': `${PREFIX}-drawer-${plugin.name}`,
+        onClick: (event) => {
+          event?.stopPropagation?.();
+          setOpen(open === plugin.name ? null : plugin.name);
+        },
+      }, [
         h('span', { key: 'c', className: c('caret'), 'aria-hidden': 'true' }, open === plugin.name ? '▾' : '▸'),
         plugin.name,
-      ]),
+      ])),
       // 工具面与调用合成一格「4.3K / 26」：面板横向空间有限，两列数字挨着更易读。
       h('td', {
         key: 't',
@@ -176,6 +190,14 @@ export function PluginTable({ plugins, t }) {
         h('span', { key: 'h', className: c('hint') }, t('triage.hint')),
       ]),
       h('div', { key: 'tools', className: c('row') }, [
+        h('input', {
+          key: 'q',
+          type: 'search',
+          className: c('input'),
+          value: query,
+          'aria-label': t('table.search'),
+          onChange: (event) => setQuery(event.target.value ?? ''),
+        }),
         ...VIEWS.map((option) => h('button', {
           key: option.id,
           type: 'button',
@@ -207,9 +229,11 @@ export function PluginTable({ plugins, t }) {
         h('thead', { key: 'h' }, h('tr', null, head.map((key) => h('th', {
           key,
           scope: 'col',
-          className: `${c('th')}${['col.lens', 'col.tokens', 'col.calls'].includes(key) ? ` ${c('num')}` : ''}`,
+          title: key === 'col.cost' ? t('table.caliberTitle') : undefined,
+          className: `${c('th')}${['col.lens', 'col.cost', 'col.tokens', 'col.calls'].includes(key) ? ` ${c('num')}` : ''}`,
         }, t(key))))),
         h('tbody', { key: 'b' }, body),
       ])),
+    h('div', { key: 'cal', className: c('dim') }, t('table.caliber')),
   ]);
 }

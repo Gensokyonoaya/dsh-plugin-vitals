@@ -210,7 +210,7 @@ export function verify({ projectDir, files, fail, warn, pass, read, exists, rel,
     'bundle/lib/ingest/collectors/sessions.js': 17408,
     'bundle/lib/ingest/collectors/trust.js': 12288,
     'bundle/lib/contract/tool.js': 10240,
-    'bundle/client.js': 36864,
+    'bundle/client.js': 40960,
   };
   for (const [name, limit] of Object.entries(LIMITS)) {
     const file = path.join(projectDir, name);

@@ -1,5 +1,16 @@
 # CHANGELOG
 
+## 0.7.0（2026-12-19）
+
+- 面板概览补 `toolTokens`（此前恒 0），文案改为「含自身与已停用」。
+- 扫描轮询改静默（不再每 3 秒切换 loading/禁用按钮）；面板同一时刻只保留一个在途请求：手动刷新中止旧的，轮询撞上进行中跳过，卸载时中止。
+- 「阻断」徽标补专属样式、「未测」用虚线；趋势跳过缺口径旧账本条目（契约给 `null`，不再补 0）并显示跳过条数；`refused` 文案改正并显示 `detail`，健康分布补 `unknown`。
+- token 环比进面板（行内 `↑x%` 与抽屉整行）；准入门禁在预算条下列 P0/超预算与替换对象；建议分组可展开，已拍板行给撤销决策复制命令；概览补供应组合分布。
+- 复制兜底：clipboard 失败退回 `execCommand`，再失败把命令文本摆出来；复位定时器清理并对状态区加 `aria-live`。
+- 体检表加名字搜索、成本列右对齐、健康态不再重复 pill；行展开改为插件名内按钮（`aria-expanded/controls`）；趋势标记点改 HTML 覆盖层（不再被压成椭圆）并加读屏列表。
+- 清 11 个未用词典键与 4 条未用 CSS；客户端体积闸门 36KB→40KB（`build/client.mjs`、`build/selfcheck.mjs`、`bundle/README.md`、`docs/DESIGN.md` 与 `tools/ws-check.mjs` 五处同步），产物 37,174 B。
+- `leak-scan` 允许 `docs/OPS.md` 的审查归档目录引用旧包名（与 CHANGELOG 同理）。
+
 ## 0.6.1（2026-12-16）
 
 - `report out` 收口：默认只允许写 `$DSH_HOME/storages/plugin-vitals/reports/*.md`，外部路径须在 `config.report.allowExternalPaths` 显式白名单；拒绝相对路径与非 `.md`。
@@ -10,7 +21,7 @@
 - 写盘失败重试（EPERM/EBUSY/EACCES，20/60/150ms）；`build/test.mjs` 串行测试入口（Windows 并发卡死）；参数表生成器改为严格字段校验，`PARAMS.md` 由 `build/params.mjs` 生成并由 selfcheck 校验。
 - `build/leak-scan.mjs` 增扫 `tmp/` 与 GitHub token 前缀；`build/git-askpass.sh` 静态脚本，PAT 只经环境变量传给 git，不落磁盘。
 - 测试 157 例（`node build/test.mjs` 25 个文件全绿）；`selfcheck` 0 fail / 0 warn / 4 ok。
-- 发布：v0.6.1，见 <https://github.com/Gensokyonoaya/dsh-plugin-vitals/releases/tag/v0.6.1>。
+- 发布：v0.6.1，见 <https://github.com/Gensokyonoaya/dsh-plugin-vitals/releases/tag/v0.6.1>，CI run 49807429756 成功。
 
 ## 0.6.0（2026-12-15）
 

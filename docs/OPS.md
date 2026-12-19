@@ -116,7 +116,7 @@ plugin_ops action=status    # 看 admission.blockReasons：p0-unverified / over-
 | 第二轮 | `dsh-plugin-vitals-review-3/REVIEW.md` | 产品/三方关系/流程 |
 | 第三轮 | `dsh-plugin-vitals-review-4/REVIEW.md` | 公式手算与暗伤 |
 | 第四轮 | `dsh-plugin-vitals-review-5/REVIEW.md` | 全量复盘（含 ERRATA） |
-| UI | `dsh-plugin-vitals-ui-review/REVIEW.md` | 面板信息架构与盲操作 |
+| UI | `dsh-plugin-butler-ui-review/REVIEW.md` | 面板信息架构与盲操作 |
 
 ## 9. 已知限制
 

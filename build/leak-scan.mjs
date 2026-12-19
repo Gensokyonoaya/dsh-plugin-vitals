@@ -63,8 +63,11 @@ for (const file of files) {
   if (ALLOWLIST.some((rule) => rule.test(file))) continue;
   const text = fs.readFileSync(file, 'utf8');
   const changelog = /CHANGELOG\.md$/i.test(file);
+  const opsIndex = /docs[\\/]OPS\.md$/i.test(file);
   for (const pattern of patterns) {
     if (changelog && (pattern.id === 'old-package' || pattern.id === 'old-route')) continue;
+    // OPS 的审查归档索引会点名旧目录（归档目录名是历史事实），旧包名在此放行。
+    if (opsIndex && pattern.id === 'old-package') continue;
     const index = text.indexOf(pattern.needle);
     if (index < 0) continue;
     const line = text.slice(0, index).split('\n').length;

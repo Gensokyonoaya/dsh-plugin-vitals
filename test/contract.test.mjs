@@ -126,7 +126,7 @@ test('panelView 输出能直接喂面板：关键字段不缺失、渲染不抛�
   assert.match(first.text, /panel\.title/);
   assert.match(first.text, /dsh-ops/);
 
-  const out = await clickAndRender(panelOf(api), (node) => node.type === 'tr' && node.props?.['aria-expanded'] !== undefined, react);
+  const out = await clickAndRender(panelOf(api), (node) => node.type === 'button' && node.props?.['aria-expanded'] !== undefined, react);
   assert.ok(find(out.tree, (node) => node.type === 'td' && (node.props?.colSpan ?? 0) >= 4).length >= 1, '展开后应有抽屉单元格');
   assert.match(out.text, /drawer\.installedAt/, '抽屉要显示安装时间');
 });
@@ -166,3 +166,14 @@ test('refused 与只读降级能通过 panelView 直达面板', async () => {
   assert.match(text, /refused\.title/);
   assert.match(text, /readonly\.title/);
 });
+
+test('panelView 透传 totals.toolTokens；缺口径的历史条目给 null 而不是 0', () => {
+  const payload = panelView(mockState(), history, null, [], []);
+  assert.equal(payload.totals.toolTokens, 6100);
+
+  const legacy = { version: 4, entries: [{ kind: 'daily', at: '2026-11-01T00:00:00.000Z', totals: { toolTokens: 5000 } }] };
+  const old = panelView(mockState(), legacy, null, [], []);
+  assert.equal(old.history[0].latestTokens, null, '缺 latestTokens 的旧条目不能伪造成 0');
+  assert.equal(old.history[0].toolTokens, 5000);
+});
+

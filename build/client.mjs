@@ -114,10 +114,10 @@ if (previous !== artifact) {
   await writeFile(outFile, artifact, 'utf8');
 }
 await renderLocale();
-const CLIENT_LIMIT = 36 * 1024;
+const CLIENT_LIMIT = 40 * 1024;
 const size = (await stat(outFile)).size;
 console.log(`bundle/client.js ${size} B（src ${stamp}${noMin ? '，未压缩' : ''}）`);
 if (size > CLIENT_LIMIT) {
-  console.error(`体积超限：${size} B > ${CLIENT_LIMIT} B（36KB 预算：超了先确认是否真需要新增前端逻辑）`);
+  console.error(`体积超限：${size} B > ${CLIENT_LIMIT} B（40KB 预算：超了先确认是否真需要新增前端逻辑）`);
   process.exit(1);
 }

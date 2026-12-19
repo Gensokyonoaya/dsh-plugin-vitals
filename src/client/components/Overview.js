@@ -14,6 +14,17 @@ function kpi(label, value) {
   ]);
 }
 
+function gateLines(admission, t) {
+  const reasons = admission.blockReasons ?? [];
+  const swaps = admission.swaps ?? [];
+  const lines = [];
+  if (reasons.includes('p0-unverified')) lines.push(h('div', { key: 'g0', className: c('dim') }, t('gate.p0')));
+  if (reasons.includes('over-budget') && swaps.length > 0) {
+    lines.push(h('div', { key: 'g1', className: c('dim') }, say(t, 'gate.over', { names: swaps.join('、') })));
+  }
+  return lines;
+}
+
 export function Overview({ data, t }) {
   const totals = data.totals ?? {};
   const byHealth = totals.byHealth ?? {};
@@ -21,7 +32,7 @@ export function Overview({ data, t }) {
   const budget = admission.budget ?? 0;
   const latest = admission.latestTokens ?? totals.latestTokens ?? 0;
   const ratio = budget > 0 ? latest / budget : 0;
-  const healthText = ['blocked', 'action', 'watch', 'healthy']
+  const healthText = ['blocked', 'action', 'watch', 'healthy', 'unknown']
     .map((key) => `${t(`health.${key}`)} ${byHealth[key] ?? 0}`)
     .join(' · ');
   return h('div', { className: `${c('card')} ${c('col')}` }, [
@@ -47,11 +58,18 @@ export function Overview({ data, t }) {
         ? h('span', { key: 'o', className: c('pill-danger') }, say(t, 'budget.over', { over: fmtTokens(latest - budget) }))
         : null,
     ]),
+    ...gateLines(admission, t),
     h('div', { key: 'd', className: c('dim') },
       `${say(t, 'overview.thirdParty', { tokens: fmtTokens(totals.toolTokens) })}`
       + ` · ${t('overview.static')} ${fmtTokens(totals.staticTokens ?? 0)} token`
       + ` · ${t('overview.calls')} ${totals.calls ?? 0}（${say(t, 'overview.callsHint', { days: data.windowDays ?? 30 })}）`
       + ` · ${say(t, 'overview.enabled', { count: totals.enabled ?? 0 })}`),
+    Object.keys(totals.bySrm ?? {}).length > 0
+      ? h('div', { key: 's', className: c('dim') },
+          `${t('overview.srm')} ` + ['strategic', 'leverage', 'bottleneck', 'routine']
+            .map((key) => `${t(`srm.${key}`)} ${(totals.bySrm ?? {})[key] ?? 0}`)
+            .join(' · '))
+      : null,
     data.unattributed && data.unattributed.tools > 0
       ? h('div', { key: 'u', className: c('dim') }, say(t, 'card.unattributed', {
           tools: data.unattributed.tools,

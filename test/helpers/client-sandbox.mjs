@@ -79,7 +79,7 @@ function createReact() {
   return react;
 }
 
-export function loadClient(fixture) {
+export function loadClient(fixture, options = {}) {
   let mod = null;
   const react = createReact();
   const makeResponse = (payload) => {
@@ -93,6 +93,7 @@ export function loadClient(fixture) {
     }
     return { ok: true, status: 200, json: async () => payload };
   };
+  const intervals = [];
   const sandbox = {
     window: { __ModuleLoader__: { load: (m) => { mod = m; } } },
     // 客户端 fetch 带 180s 超时定时器；loading 用例的 fetch 永不 resolve，unref 避免钉子户挂住进程。
@@ -103,13 +104,21 @@ export function loadClient(fixture) {
     },
     clearTimeout, console, AbortController,
     // 客户端用 setInterval 轮询扫描进度；测试里 unref，避免一个渲染把进程挂住。
+    // 回调另存一份，测试用 tick() 手动触发一次轮询，不依赖真实 3 秒。
     setInterval: (fn, ms, ...args) => {
+      intervals.push(fn);
       const timer = setInterval(fn, ms, ...args);
       timer.unref?.();
       return timer;
     },
     clearInterval,
-    navigator: { clipboard: { writeText: async () => {} } },
+    navigator: {
+      clipboard: {
+        writeText: options.clipboardFails
+          ? async () => { throw new Error('clipboard denied'); }
+          : async () => {},
+      },
+    },
     fetch: async () => makeResponse(typeof fixture === 'function' ? fixture() : fixture),
   };
   vm.runInContext(source, vm.createContext(sandbox), { filename: 'client.js' });
@@ -118,7 +127,16 @@ export function loadClient(fixture) {
     if (id === 'react') return react;
     throw new Error(`client 不得 require 其它模块：${id}`);
   });
-  return { mod, api, react };
+  return {
+    mod,
+    api,
+    react,
+    /** 手动触发一次扫描轮询（最近注册的 setInterval 回调）。 */
+    tick: async () => {
+      const fn = intervals[intervals.length - 1];
+      if (fn) await fn();
+    },
+  };
 }
 
 export function slotsOf(api) {
@@ -130,6 +148,23 @@ export function slotsOf(api) {
   };
   api.apply(ctx);
   return slots;
+}
+
+/** 捕获客户端注册的真实词典，供文案类断言用（沙箱默认 t 返回 key 本身）。 */
+export function localeOf(api) {
+  let dict = null;
+  const ctx = {
+    slots: { inject: () => {}, register: () => {} },
+    locale: { register: (_ns, value) => { dict = value; }, bind: () => (key) => key },
+    effect: (fn) => fn(),
+  };
+  api.apply(ctx);
+  return dict;
+}
+
+export function zhT(api) {
+  const dict = localeOf(api);
+  return (key) => dict?.zh?.[key] ?? key;
 }
 
 export function panelOf(api) {
@@ -226,12 +261,12 @@ export async function render(comp, props, react) {
 }
 
 /** 点击匹配的元素后重渲染（用于抽屉/折叠等交互）。 */
-export async function clickAndRender(comp, predicate, react) {
-  const first = await render(comp, {}, react);
+export async function clickAndRender(comp, predicate, react, props) {
+  const first = await render(comp, props ?? {}, react);
   const target = find(first.tree, (element) => predicate(element) && typeof element.props.onClick === 'function')[0];
   assert.ok(target, '没找到可点击的目标');
   target.props.onClick();
-  return render(comp, {}, react);
+  return render(comp, props ?? {}, react);
 }
 
 export const baseFixture = {
@@ -254,7 +289,7 @@ export const baseFixture = {
       capability: { level: 'high', label: '高（可联网 + 可读写/执行）' },
       gradeGate: null, staticTokens: 0, verdicts: [], updateAvailable: false, latest: '0.5.5',
       installedAt: '2026-11-14T00:00:00.000Z', installedAtSource: 'package-mtime',
-      hint: { disable: 'plugin_manager set_plugin enabled=false target=include:dsh-ops', uninstall: 'plugin_manager remove_bundle target=dsh-ops', prompt: '请用 plugin_ops explain dsh-ops' },
+      hint: { disable: 'plugin_manager set_plugin enabled=false target=include:dsh-ops', uninstall: 'plugin_manager remove_bundle target=dsh-ops', prompt: '请用 plugin_ops explain dsh-ops', record: 'plugin_ops action=record kind=decision plugin=dsh-ops value=keep note=<为什么保留>' },
     },
     {
       name: 'dsh-univer-office', version: '0.5.1', grade: 'D', score: 47.5, enabled: true, tokens: 0, toolCount: 0,
@@ -262,7 +297,7 @@ export const baseFixture = {
       benefitDetail: null, capability: { level: 'low', label: '低（无外部能力）' },
       gradeGate: null, staticTokens: 0, verdicts: ['DECIDED'], updateAvailable: false, latest: '0.5.1',
       installedAt: '2026-11-10T00:00:00.000Z', installedAtSource: 'operations.jsonl',
-      hint: { disable: '', uninstall: 'plugin_manager remove_bundle target=dsh-univer-office', prompt: '请用 plugin_ops explain dsh-univer-office' },
+      hint: { disable: '', uninstall: 'plugin_manager remove_bundle target=dsh-univer-office', prompt: '请用 plugin_ops explain dsh-univer-office', record: 'plugin_ops action=record kind=decision plugin=dsh-univer-office value=keep note=<为什么保留>' },
     },
   ],
   history: [

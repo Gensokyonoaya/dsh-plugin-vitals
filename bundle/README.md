@@ -123,6 +123,6 @@ MIT © 解天成
 - 面板源码在 `src/client/**`（locale/styles/api/util + 5 个组件），`bundle/client.js` 由 `node build/client.mjs` 用 esbuild 打成单文件；**不要手改产物**。
 - `node build/client.mjs --check` 校验产物 banner 摘要与 `bundle/locale/*.json` 是否和源码同步（CI 与 selfcheck 都跑）。
 - 面板只读：停用/卸载命令与追问提示词只复制到剪贴板，由你把命令贴回对话执行。
-- `bundle/client.js` 体积上限 32KB（宿主只加载单文件），源码仍受 20KB/文件约束。
+- `bundle/client.js` 体积上限 40KB（宿主只加载单文件），源码仍受 20KB/文件约束。
 
 0.4.6 起：概览是 4 格 KPI + 8px 预算条（主口径永远 `latestTokens`，第三方插件只作副口径）；分诊区只有「已拍板 / 停用候选 / 安全待核实」给停用与卸载命令，「观察 / 更新问题」只给追问提示词；健康表点行展开五维，筛选三态（全部 / 占工具面 / 需关注）；趋势点不足时自动改柱状。

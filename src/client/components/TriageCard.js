@@ -23,17 +23,27 @@ function healthPill(plugin, t) {
 
 function CopyButton({ text, label, t }) {
   const [state, setState] = React.useState('idle');
+  const timer = React.useRef(null);
+  React.useEffect(() => () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+  }, []);
   if (!text) return null;
   const onClick = async () => {
     setState((await copyText(text)) ? 'done' : 'failed');
-    setTimeout(() => setState('idle'), 2000);
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setState('idle'), 2000);
   };
-  return h('button', {
-    className: `${c('button')} ${c('button-mini')}`,
-    type: 'button',
-    onClick,
-    title: text,
-  }, state === 'done' ? t('copy.done') : state === 'failed' ? t('copy.failed') : label);
+  return h('span', { className: c('col'), 'aria-live': 'polite' }, [
+    h('button', {
+      key: 'b',
+      className: `${c('button')} ${c('button-mini')}`,
+      type: 'button',
+      onClick,
+      title: text,
+    }, state === 'done' ? t('copy.done') : state === 'failed' ? t('copy.failed') : label),
+    // 两条复制通道都断了：把命令摆出来让人手选，而不是只留一个 title。
+    state === 'failed' ? h('code', { key: 'c', className: c('code') }, text) : null,
+  ]);
 }
 
 function evidence(plugin, t) {
@@ -54,6 +64,9 @@ function actionButtons(plugin, codes, t) {
   }
   if (!codes.includes('DECIDED')) {
     buttons.push(h(CopyButton, { key: 'p', text: hint.prompt, label: t('copy.prompt'), t }));
+  } else {
+    // 已拍板才给撤销命令：value=keep 会把插件移出停用候选，对未拍板的插件是空操作。
+    buttons.push(h(CopyButton, { key: 'r', text: hint.record, label: t('copy.record'), t }));
   }
   return h('span', { className: c('row') }, buttons);
 }
@@ -71,6 +84,7 @@ function Item({ plugin, codes, t, note }) {
 }
 
 export function TriageCard({ data, t }) {
+  const [expanded, setExpanded] = React.useState({});
   const plugins = data.plugins ?? [];
   const byName = new Map(plugins.map((plugin) => [plugin.name, plugin]));
   const todo = (data.todo ?? []).slice(0, 6);
@@ -116,8 +130,16 @@ export function TriageCard({ data, t }) {
     const label = VERDICT_CODES.includes(code) ? t(`advice.${code}`) : t('advice.other');
     blocks.push(h('div', { key: code, className: c('col') }, [
       h('div', { key: 'c', style: { fontWeight: 600, marginTop: '8px' } }, say(t, 'advice.group', { label, count: bucket.length })),
-      ...bucket.slice(0, 5).map((plugin) => h(Item, { key: plugin.name, plugin, codes: [code], t })),
-      bucket.length > 5 ? h('div', { key: 'm', className: c('dim') }, say(t, 'advice.more', { count: bucket.length - 5 })) : null,
+      ...bucket.slice(0, expanded[code] === true ? bucket.length : 5)
+        .map((plugin) => h(Item, { key: plugin.name, plugin, codes: [code], t })),
+      bucket.length > 5
+        ? h('button', {
+            key: 'm',
+            type: 'button',
+            className: `${c('button')} ${`${c('button-mini')}`}`,
+            onClick: () => setExpanded({ ...expanded, [code]: expanded[code] !== true }),
+          }, expanded[code] === true ? t('advice.less') : say(t, 'advice.more', { count: bucket.length - 5 }))
+        : null,
     ]));
   }
   if (plugins.length === 0) {

@@ -27,6 +27,7 @@ export function panelView(state, history, scan, staleNames, todoRows = []) {
       plugins: state.totals?.plugins ?? 0,
       enabled: state.totals?.enabled ?? 0,
       tools: state.totals?.tools ?? 0,
+      toolTokens: state.totals?.toolTokens ?? 0,
       latestTokens: state.totals?.latestTokens ?? 0,
       headerTokens: state.totals?.headerTokens ?? 0,
       calls: state.totals?.calls ?? 0,
@@ -98,8 +99,8 @@ export function panelView(state, history, scan, staleNames, todoRows = []) {
     degradation: state.degradation ?? null,
     history: (history?.entries ?? []).slice(-12).map((entry) => ({
       at: entry.at,
-      toolTokens: entry.totals?.toolTokens ?? 0,
-      latestTokens: entry.totals?.latestTokens ?? 0,
+      toolTokens: entry.totals?.toolTokens ?? null,
+      latestTokens: entry.totals?.latestTokens ?? null,
       headerTokens: entry.totals?.headerTokens ?? 0,
       calls: entry.totals?.calls ?? 0,
     })),

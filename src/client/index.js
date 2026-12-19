@@ -33,34 +33,46 @@ export function Icon(props) {
 function usePanelState() {
   const [state, setState] = React.useState({ data: null, error: null, loading: true });
   const alive = React.useRef(true);
+  const inflight = React.useRef(null);
   React.useEffect(() => () => {
     alive.current = false;
+    inflight.current?.abort();
   }, []);
-  const load = React.useCallback(async (force) => {
+  // silent：扫描期间的后台轮询不动 loading —— 按钮不禁用、不每 3s 播报一次「刷新中」，只静默换数据。
+  // 同一时刻只留一个在途请求：轮询撞上在途就跳过，手动刷新则中止旧的。
+  const load = React.useCallback(async (force, silent) => {
     if (!alive.current) return;
-    setState((prev) => ({ data: prev.data, error: null, loading: true }));
+    if (inflight.current) {
+      if (silent) return;
+      inflight.current.abort();
+    }
+    const controller = new AbortController();
+    inflight.current = controller;
+    if (!silent) setState((prev) => ({ data: prev.data, error: null, loading: true }));
     try {
-      const payload = await fetchState(force);
-      if (alive.current) setState({ data: payload, error: null, loading: false });
+      const payload = await fetchState(force, controller.signal);
+      if (alive.current && inflight.current === controller) setState({ data: payload, error: null, loading: false });
     } catch (cause) {
-      if (!alive.current) return;
+      if (!alive.current || inflight.current !== controller || (cause && cause.code) === 'aborted') return;
       setState((prev) => ({
         data: prev.data,
         error: { code: (cause && cause.code) || 'error.http', status: cause && cause.status, detail: cause && cause.message ? String(cause.message) : '' },
         loading: false,
       }));
+    } finally {
+      if (inflight.current === controller) inflight.current = null;
     }
   }, []);
   React.useEffect(() => {
-    load(false);
+    load(false, false);
   }, [load]);
   const scanning = state.data?.scan?.running === true;
   React.useEffect(() => {
     if (!scanning) return undefined;
-    const timer = setInterval(() => load(false), 3000);
+    const timer = setInterval(() => load(false, true), 3000);
     return () => clearInterval(timer);
   }, [scanning, load]);
-  return { ...state, reload: () => load(true) };
+  return { ...state, reload: () => load(true, false) };
 }
 
 function ScanNotice({ scan, t }) {
@@ -82,7 +94,12 @@ function ScanNotice({ scan, t }) {
 
 function Alerts({ data, t }) {
   const items = [];
-  if (data.refused) items.push(h('div', { key: 'refused', className: c('alert'), role: 'alert' }, t('refused.title')));
+  if (data.refused) {
+    items.push(h('div', { key: 'refused', className: c('alert'), role: 'alert' }, [
+      h('div', { key: 'm' }, t('refused.title')),
+      data.refused.detail ? h('div', { key: 'd', className: c('dim') }, data.refused.detail) : null,
+    ]));
+  }
   if (data.persisted === false) items.push(h('div', { key: 'readonly', className: c('alert'), role: 'alert' }, t('readonly.title')));
   if (data.degradation && data.degradation.sessions) items.push(h('div', { key: 'd', className: c('notice'), role: 'alert' }, t('warn.degradation')));
   return items.length === 0 ? null : h('div', { className: c('col') }, items);

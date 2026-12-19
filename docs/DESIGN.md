@@ -215,7 +215,7 @@ T ≥ 6000            : 0
 
 **可访问性**：只用 `--dsw-alias-*` 主题 token、零硬编码色；`progressbar`/`alert`/`status`/`region` 有角色与 `aria-*`；行名与操作可键盘触发。
 
-**体积策略**：客户端是浏览器本地代码，不消耗模型 token（模型只见 `plugin_ops` schema 378 + SKILL 描述）。闸门统一 **36KB**（ws-check / selfcheck / build 三处一致），只为防失控，不要求为字节数删功能。
+**体积策略**：客户端是浏览器本地代码，不消耗模型 token（模型只见 `plugin_ops` schema 378 + SKILL 描述）。闸门统一 **40KB**（ws-check / selfcheck / build 三处一致），只为防失控，不要求为字节数删功能。
 
 **三次静默失效的防线**：0.4.1 图标消失（`factory` 抛错）、0.4.3 面板空白（渲染期缺常量）、0.4.4 火花线不可见（点太少）。现由「跑起来」的测试兜底：沙箱加载 + 渲染两遍 + 契约测试。
 

@@ -44,7 +44,6 @@ export const css = `
 .${PREFIX}-bars{display:flex;align-items:flex-end;gap:4px;height:56px;padding:4px 0}
 .${PREFIX}-bar-warn{background:${tokens.warn}}
 .${PREFIX}-card{border:1px solid ${tokens.borderL2};background:${tokens.bgLayer1};border-radius:${tokens.radiusMd};padding:10px}
-.${PREFIX}-card-compact{padding:8px 12px}
 .${PREFIX}-title{font-size:${tokens.fontXs};font-weight:600;margin-bottom:6px}
 .${PREFIX}-h{font-size:${tokens.fontMd};margin:0}
 .${PREFIX}-muted{color:${tokens.labelSecondary}}
@@ -60,14 +59,13 @@ export const css = `
 .${PREFIX}-name{padding:4px 6px;border-bottom:1px solid ${tokens.borderL1};min-width:120px;word-break:break-all}
 .${PREFIX}-group-row{padding:4px 6px;background:${tokens.bgLayer2};color:${tokens.labelSecondary};font-weight:600;text-align:left;border-bottom:1px solid ${tokens.borderL2}}
 .${PREFIX}-tr{cursor:pointer}
-.${PREFIX}-tr:focus-visible,.${PREFIX}-button:focus-visible{outline:2px solid ${tokens.brand};outline-offset:1px}
+.${PREFIX}-name-button:focus-visible,.${PREFIX}-button:focus-visible{outline:2px solid ${tokens.brand};outline-offset:1px}
 .${PREFIX}-grade{display:inline-block;min-width:34px;text-align:center;padding:0 4px;border-radius:${tokens.radiusXs};color:${tokens.labelPrimary};border:2px solid ${tokens.borderL3};font-weight:600}
-.${PREFIX}-grade-A{border-color:${tokens.success}}
 .${PREFIX}-grade-healthy{border-color:${tokens.success}}
 .${PREFIX}-grade-watch{border-color:${tokens.warn}}
 .${PREFIX}-grade-action{border-color:${tokens.error}}
-.${PREFIX}-grade-C{border-color:${tokens.warn}}
-.${PREFIX}-grade-D{border-color:${tokens.error}}
+.${PREFIX}-grade-blocked{border-color:${tokens.error}}
+.${PREFIX}-grade-unknown{border-style:dashed}
 .${PREFIX}-button{padding:3px 8px;white-space:nowrap;border-radius:${tokens.radiusSm};border:1px solid ${tokens.borderL3};background:${tokens.bgLayer2};color:${tokens.labelPrimary};cursor:pointer;font:inherit}
 .${PREFIX}-button-active{border-color:${tokens.brand}}
 .${PREFIX}-button-mini{padding:0 6px;font-size:${tokens.fontXxs}}
@@ -81,6 +79,11 @@ export const css = `
 @container (max-width:640px){.${PREFIX}-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .${PREFIX}-right{text-align:right}
 .${PREFIX}-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.${PREFIX}-plot{position:relative}
+.${PREFIX}-dot{position:absolute;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:999px;background:${tokens.brand}}
+.${PREFIX}-input{padding:3px 8px;border-radius:${tokens.radiusSm};border:1px solid ${tokens.borderL3};background:${tokens.bgBase};color:${tokens.labelPrimary};font:inherit;min-width:120px}
+.${PREFIX}-name-button{all:unset;display:block;width:100%;text-align:left;cursor:pointer}
+.${PREFIX}-code{display:block;margin-top:2px;font-size:${tokens.fontXxs};color:${tokens.labelSecondary};white-space:pre-wrap;word-break:break-all;user-select:all}
 `;
 
 export function badge(health) {
